@@ -1,0 +1,110 @@
+from sklearn.model_selection import train_test_split, StratifiedKFold
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+def load_dataset(file_path):
+    df = pd.read_csv(file_path)
+    return df
+
+def split_dataset(df, target, dataset_small_size=False):
+    X = df.drop(columns=target)
+    y = df[target]
+
+    # On garde toujours 20% des données pour le test
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+
+    if dataset_small_size:
+        X_val, y_val = None, None
+        cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+    else:
+        # 25% des 80% restants = 20% du dataset initial
+        X_train, X_val, y_train, y_val = train_test_split(
+            X_train, y_train, test_size=0.25, random_state=42, stratify=y_train
+        )
+        cv = None
+
+    return X_train, X_val, X_test, y_train, y_val, y_test, cv
+
+def covariance_matrix(X_train, y_train, show_values=True):
+    cov = X_train.cov()
+    n = len(X_train.columns)
+
+    plt.figure(figsize=(max(9, n * 0.6), max(7, n * 0.5)))
+
+    sns.heatmap(
+        cov,
+        cmap="coolwarm",
+        center=0,
+        annot=show_values,
+        fmt=".2f",
+        annot_kws={"size": 7}
+    )
+
+    plt.title("Covariance Matrix")
+    plt.tight_layout()
+    plt.show()
+
+    return cov
+
+def scatter_2d(X_train, y_train, pairs):
+    X = X_train.to_numpy()
+    y = y_train.to_numpy()
+    feature_names = X_train.columns
+
+    nrows = (len(pairs) + 1) // 2
+    fig, axes = plt.subplots(nrows, 2, figsize=(12, 5 * nrows))
+
+    for ax, (i, j) in zip(axes.flat, pairs):
+        for label in np.unique(y):
+            mask = (y == label)
+
+            ax.scatter(
+                X[mask, i],
+                X[mask, j],
+                s=10,
+                alpha=0.5,
+                label=f"Class {int(label)}"
+            )
+
+        ax.set_xlabel(feature_names[i])
+        ax.set_ylabel(feature_names[j])
+        ax.legend()
+        ax.grid(alpha=0.2)
+
+    for ax in axes.flat[len(pairs):]:
+        ax.axis("off")
+
+    plt.tight_layout()
+    plt.show()
+
+
+def scatter_3d(X_train, y_train, i, j, k):
+    X = X_train.to_numpy()
+    y = y_train.to_numpy()
+    feature_names = X_train.columns
+
+    fig = plt.figure(figsize=(10, 7))
+    ax = fig.add_subplot(111, projection="3d")
+
+    for label in np.unique(y):
+        mask = (y == label)
+
+        ax.scatter(
+            X[mask, i],
+            X[mask, j],
+            X[mask, k],
+            s=10,
+            alpha=0.5,
+            label=f"Class {int(label)}"
+        )
+
+    ax.set_xlabel(feature_names[i])
+    ax.set_ylabel(feature_names[j])
+    ax.set_zlabel(feature_names[k])
+    ax.legend()
+
+    plt.show()
