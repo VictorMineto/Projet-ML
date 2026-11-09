@@ -1,4 +1,6 @@
 from sklearn.model_selection import train_test_split, StratifiedKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -109,3 +111,32 @@ def scatter_3d(X_train, y_train, i, j, k):
     ax.legend()
 
     plt.show()
+
+
+#Nettoyage des doublons et des observations avec des labels contradictoires dans spambase
+def clean_spambase_duplicates(df, target="spam"):
+    feature_cols = df.columns.drop(target).tolist()
+
+    # Identifier les observations avec des labels contradictoires
+    conflicting = (
+        df.groupby(feature_cols, dropna=False)[target]
+        .transform("nunique") > 1
+    )
+
+    n_conflicting = int(conflicting.sum())
+
+    # Supprimer ces observations
+    df_clean = df.loc[~conflicting]
+
+    # Supprimer les doublons exacts
+    n_duplicates = int(df_clean.duplicated().sum())
+    df_clean = df_clean.drop_duplicates().reset_index(drop=True)
+
+    summary = {
+        "initial_rows": len(df),
+        "conflicting_rows_removed": n_conflicting,
+        "exact_duplicates_removed": n_duplicates,
+        "final_rows": len(df_clean)
+    }
+
+    return df_clean, summary
