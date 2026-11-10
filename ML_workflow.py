@@ -5,7 +5,15 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
-
+from sklearn.metrics import (
+    accuracy_score, 
+    confusion_matrix, 
+    classification_report, 
+    roc_auc_score
+)
+from sklearn.metrics import precision_recall_curve, average_precision_score
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler
 def load_dataset(file_path):
     df = pd.read_csv(file_path)
     return df
@@ -140,3 +148,31 @@ def clean_spambase_duplicates(df, target="spam"):
     }
 
     return df_clean, summary
+def evaluate_binary_model(model, X_val, y_val):
+    """
+    Évalue un modèle de classification binaire et affiche les métriques clés.
+    """
+    # 1. Prédictions et probabilités
+    y_pred = model.predict(X_val)
+    y_prob = model.predict_proba(X_val)[:, 1]
+    
+    # 2. L'Accuracy (Précision globale)
+    acc = accuracy_score(y_val, y_pred)
+    print(f"--- Évaluation du modèle ---")
+    print(f"Accuracy : {acc * 100:.2f}%")
+
+    # 3. La Matrice de confusion
+    cm = confusion_matrix(y_val, y_pred)
+    print("\nMatrice de confusion :\n", cm)
+
+    # 4. Le Rapport de classification (Précision, Rappel, F1-score)
+    print("\nRapport de classification :\n", classification_report(y_val, y_pred))
+
+    # 5. Le score ROC-AUC
+    roc_auc = roc_auc_score(y_val, y_prob)
+    print(f"ROC-AUC Score : {roc_auc:.4f}")  
+
+
+
+
+   
