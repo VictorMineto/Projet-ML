@@ -1,4 +1,4 @@
-from sklearn.model_selection import train_test_split, StratifiedKFold
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 import pandas as pd
@@ -173,6 +173,24 @@ def evaluate_binary_model(model, X_val, y_val):
     print(f"ROC-AUC Score : {roc_auc:.4f}")  
 
 
-
+def evaluate_cross_validation(model, X, y, cv):
+    scoring = [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc"
+    ]
+    
+    scores = cross_validate(
+        model,
+        X,
+        y,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=1,
+        error_score="raise"
+    )
+    return pd.DataFrame(scores)
 
    
