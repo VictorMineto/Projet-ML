@@ -8,12 +8,20 @@ import numpy as np
 from sklearn.metrics import (
     accuracy_score, 
     confusion_matrix, 
-    classification_report, 
-    roc_auc_score
+    classification_report,
+    precision_score, 
+    roc_auc_score,
+    recall_score,
+    f1_score
 )
 from sklearn.metrics import precision_recall_curve, average_precision_score
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import (
+    balanced_accuracy_score,
+    average_precision_score
+)
+
 def load_dataset(file_path):
     df = pd.read_csv(file_path)
     return df
@@ -148,29 +156,44 @@ def clean_spambase_duplicates(df, target="spam"):
     }
 
     return df_clean, summary
+
 def evaluate_binary_model(model, X_val, y_val):
     """
-    Évalue un modèle de classification binaire et affiche les métriques clés.
+    Évalue un modèle de classification binaire.
+    Métriques : Accuracy, Precision, Recall, F1-score,
+    Balanced Accuracy, ROC-AUC et PR-AUC.
     """
+
     # 1. Prédictions et probabilités
     y_pred = model.predict(X_val)
     y_prob = model.predict_proba(X_val)[:, 1]
-    
-    # 2. L'Accuracy (Précision globale)
+
+    print("--- Évaluation du modèle ---")
+
+    # 2. Accuracy (Précision globale)
     acc = accuracy_score(y_val, y_pred)
-    print(f"--- Évaluation du modèle ---")
     print(f"Accuracy : {acc * 100:.2f}%")
 
-    # 3. La Matrice de confusion
+    # 3. Balanced Accuracy
+    balanced_acc = balanced_accuracy_score(y_val, y_pred)
+    print(f"Balanced Accuracy : {balanced_acc:.4f}")
+
+    # 4. Matrice de confusion
     cm = confusion_matrix(y_val, y_pred)
     print("\nMatrice de confusion :\n", cm)
 
-    # 4. Le Rapport de classification (Précision, Rappel, F1-score)
-    print("\nRapport de classification :\n", classification_report(y_val, y_pred))
+    # 5. Rapport de classification
+    # (Precision, Recall, F1-score)
+    print("\nRapport de classification :\n",
+          classification_report(y_val, y_pred))
 
-    # 5. Le score ROC-AUC
+    # 6. ROC-AUC
     roc_auc = roc_auc_score(y_val, y_prob)
-    print(f"ROC-AUC Score : {roc_auc:.4f}")  
+    print(f"ROC-AUC Score : {roc_auc:.4f}")
+
+    # 7. PR-AUC (Average Precision)
+    pr_auc = average_precision_score(y_val, y_prob)
+    print(f"PR-AUC (Average Precision) : {pr_auc:.4f}")
 
 
 def evaluate_cross_validation(model, X, y, cv):
@@ -192,5 +215,20 @@ def evaluate_cross_validation(model, X, y, cv):
         error_score="raise"
     )
     return pd.DataFrame(scores)
+
+def summarize_binary_model(model, X, y, name):
+    y_pred = model.predict(X)
+    y_proba = model.predict_proba(X)[:, 1]
+
+    return {
+        "model": name,
+        "accuracy": accuracy_score(y, y_pred),
+        "balanced_accuracy": balanced_accuracy_score(y, y_pred),
+        "precision": precision_score(y, y_pred, zero_division=0),
+        "recall": recall_score(y, y_pred, zero_division=0),
+        "f1": f1_score(y, y_pred, zero_division=0),
+        "roc_auc": roc_auc_score(y, y_proba),
+        "pr_auc_ap": average_precision_score(y, y_proba),
+    }
 
    
