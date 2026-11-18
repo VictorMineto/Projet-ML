@@ -6,19 +6,48 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
 from sklearn.metrics import (
+    precision_score,
+    recall_score,
+    f1_score,
+    balanced_accuracy_score,
+    average_precision_score,
+    precision_recall_curve,
     accuracy_score, 
     confusion_matrix, 
     classification_report, 
     roc_auc_score
 )
-from sklearn.metrics import precision_recall_curve, average_precision_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GridSearchCV, cross_val_predict
 import matplotlib.pyplot as plt
-from sklearn.preprocessing import StandardScaler
+
 def load_dataset(file_path):
+    """
+    Charge un dataset depuis un fichier CSV.
+    Entrée : file_path (chemin du fichier).
+    Sortie : df (DataFrame contenant les données).
+    """
     df = pd.read_csv(file_path)
     return df
 
 def split_dataset(df, target, dataset_small_size=False):
+    """
+    Sépare les variables explicatives (X) et la cible (y), puis divise les données
+    en conservant 20 % pour le test. La répartition est stratifiée selon y.
+
+    Entrées :
+    - df : dataset complet.
+    - target : nom de la colonne cible.
+    - dataset_small_size : True pour utiliser une validation croisée à 5 folds
+      sur les 80 % d'entraînement ; False pour une répartition 60/20/20.
+
+    Sorties :
+    - X_train, y_train : données et labels d'entraînement.
+    - X_val, y_val : données et labels de validation (None si petit dataset).
+    - X_test, y_test : données et labels du test final.
+    - cv : StratifiedKFold à 5 folds (None si grand dataset).
+    """
+
     X = df.drop(columns=target)
     y = df[target]
 
@@ -41,6 +70,17 @@ def split_dataset(df, target, dataset_small_size=False):
     return X_train, X_val, X_test, y_train, y_val, y_test, cv
 
 def covariance_matrix(X_train, y_train, show_values=True):
+    """
+    Calcule et affiche la matrice de covariance des variables explicatives.
+    
+    Entrées :
+    - X_train : DataFrame des variables d'entraînement.
+    - y_train : labels (non utilisés dans cette fonction).
+    - show_values : affiche ou masque les valeurs sur la heatmap.
+    
+    Sortie : cov (matrice de covariance sous forme de DataFrame).
+    """
+    
     cov = X_train.cov()
     n = len(X_train.columns)
 
@@ -62,6 +102,17 @@ def covariance_matrix(X_train, y_train, show_values=True):
     return cov
 
 def scatter_2d(X_train, y_train, pairs):
+    """
+    Affiche des nuages de points 2D pour visualiser la séparation des classes.
+
+    Entrées :
+    - X_train : DataFrame des variables d'entraînement.
+    - y_train : labels utilisés pour distinguer les classes.
+    - pairs : liste de couples d'indices des variables à représenter.
+
+    Sortie : aucune (affiche les graphiques).
+    """
+    
     X = X_train.to_numpy()
     y = y_train.to_numpy()
     feature_names = X_train.columns
@@ -94,6 +145,16 @@ def scatter_2d(X_train, y_train, pairs):
 
 
 def scatter_3d(X_train, y_train, i, j, k):
+    """
+    Affiche un nuage de points 3D pour visualiser les classes selon 3 variables.
+
+    Entrées :
+    - X_train : DataFrame des variables d'entraînement.
+    - y_train : labels utilisés pour distinguer les classes.
+    - i, j, k : indices des trois variables à représenter.
+
+    Sortie : aucune (affiche le graphique 3D).
+    """
     X = X_train.to_numpy()
     y = y_train.to_numpy()
     feature_names = X_train.columns
@@ -192,5 +253,145 @@ def evaluate_cross_validation(model, X, y, cv):
         error_score="raise"
     )
     return pd.DataFrame(scores)
+
+
+def logistic_regression(X_train, y_train, X_val=None, y_val=None,
+                        cv=None, class_weight=None):
+    """
+    Entraîne une régression logistique en optimisant ses hyperparamètres
+    et son seuil de classification.
+
+    Entrées :
+    - X_train, y_train : données d'entraînement et labels associés.
+    - X_val, y_val : données de validation (pour le dataset de diabetes).
+    - cv : validation croisée à k folds (pour le dataset spam k=5).
+    - class_weight : poids des classes pour gérer le déséquilibre.
+
+    Fonctionnement :
+    1. Teste plusieurs valeurs de C (0.01, 0.1, 1, 10, 100)
+       et deux régularisations (L1 et L2).
+    2. Sélectionne les meilleurs hyperparamètres selon l'Average Precision.
+    3. Utilise la validation croisée si cv est fourni, sinon X_val et y_val.
+    4. Cherche le meilleur seuil entre 0.05 et 0.95 pour maximiser le F1-score.
+    5. Calcule la Precision, le Recall, le F1-score, la Balanced Accuracy
+       et l'Average Precision.
+
+    Sorties :
+    - model : modèle entraîné avec les meilleurs hyperparamètres.
+    - best_threshold : seuil de classification retenu.
+    - scores : dictionnaire des métriques obtenues sur la validation.
+    """
+
+    C_values = [0.01, 0.1, 1, 10, 100] # c controle la force de la régularisation
+    penalties = ["l1", "l2"]
+
+    #on fixe le solver
+    #Celui utilisé par défaut (lbfgs) ne prend pas en charge la régularisation L1
+
+    if cv is not None:
+        solver = "liblinear" #adapté aux petits datasets
+    else:
+        solver = "saga" #adapté aux grands datasets
+
+
+    model = LogisticRegression(
+        solver=solver,
+        max_iter=1000,
+        class_weight=class_weight,
+        random_state=42
+    )
+
+    # Hyperparameter tuning
+    if cv is not None: 
+        #cas du petit dataset
+        #tester toutes les combinaisons possibles
+        search = GridSearchCV(
+            model,
+            {
+                "C": C_values,
+                "penalty": penalties
+            },
+            cv=cv,
+            scoring="average_precision" #On sélectionne le modèle qui classe le mieux les exemples positifs selon ses scores de prédiction, en privilégiant la précision et le rappel.
+        )
+
+        search.fit(X_train, y_train) #entrainement
+        model = search.best_estimator_ #On récupère le modèle qui a les meilleurs hyperparamètres
+
+        #on fait une validation croisée
+        probabilities = cross_val_predict(
+            model, X_train, y_train,
+            cv=cv,
+            method="predict_proba" #retourne les proba, pas les classes
+        )[:, 1] #on garde les proba de classe 1
+
+
+        y_true = y_train
+
+    else:
+        #cas du grand dataset
+        best_score = -1 
+
+        for C in C_values:
+            for penalty in penalties:
+                # Teste chaque combinaison de C et de régularisation
+                model.set_params(
+                    classifier__C=C,
+                    classifier__penalty=penalty
+                )
+
+                model.fit(X_train, y_train)
+                prob = model.predict_proba(X_val)[:, 1]
+                score = average_precision_score(y_val, prob)
+
+                # on conserve la combinaison avec la meilleure Average Precision
+                if score > best_score: 
+                    best_score = score
+                    best_C = C
+                    best_penalty = penalty
+
+        #on selectionne les meilleurs hyperparamètres
+        model.set_params(
+            classifier__C=best_C,
+            classifier__penalty=best_penalty
+        ) 
+        model.fit(X_train, y_train) #on reentraine le modèle
+
+        probabilities = model.predict_proba(X_val)[:, 1]
+        y_true = y_val
+
+    # Threshold optimization pour maximiser le F1-score
+    best_threshold = 0.5
+    best_f1 = -1
+
+    for threshold in np.arange(0.05, 1, 0.05):
+        #on convertit les proba en classes selon le seuil testé
+        predictions = (probabilities >= threshold).astype(int)
+        score = f1_score(y_true, predictions, zero_division=0)
+        #on conserve le seuil donnant le meilleur F1-score
+        if score > best_f1:
+            best_f1 = score
+            best_threshold = threshold
+
+    # Prédictions avec le seuil optimal
+    predictions = (probabilities >= best_threshold).astype(int)
+
+    # Calcul des métriques sur les données de validation
+    scores = {
+        "Precision": precision_score(y_true, predictions, zero_division=0),
+        "Recall": recall_score(y_true, predictions, zero_division=0),
+        "F1": f1_score(y_true, predictions, zero_division=0),
+        "Balanced Accuracy": balanced_accuracy_score(y_true, predictions),
+        "PR-AUC": average_precision_score(y_true, probabilities)
+    }
+
+    print("Best C:", model.named_steps["classifier"].C)
+    print("Best penalty:", model.named_steps["classifier"].penalty)
+    print(f"Best threshold: {best_threshold:.2f}")
+
+    for name, score in scores.items():
+        print(f"{name}: {score:.3f}")
+
+    return model, best_threshold, scores
 
    
