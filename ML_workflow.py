@@ -1,6 +1,7 @@
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.compose import ColumnTransformer
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -21,6 +22,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, cross_val_predict
 import matplotlib.pyplot as plt
 
+# ============================================================
+# 1. Chargement et nettoyage des données
+# ============================================================
+
 def load_dataset(file_path):
     """
     Charge un dataset depuis un fichier CSV.
@@ -29,6 +34,37 @@ def load_dataset(file_path):
     """
     df = pd.read_csv(file_path)
     return df
+#Nettoyage des doublons et des observations avec des labels contradictoires dans spambase
+def clean_spambase_duplicates(df, target="spam"):
+    feature_cols = df.columns.drop(target).tolist()
+
+    # Identifier les observations avec des labels contradictoires
+    conflicting = (
+        df.groupby(feature_cols, dropna=False)[target]
+        .transform("nunique") > 1
+    )
+
+    n_conflicting = int(conflicting.sum())
+
+    # Supprimer ces observations
+    df_clean = df.loc[~conflicting]
+
+    # Supprimer les doublons exacts
+    n_duplicates = int(df_clean.duplicated().sum())
+    df_clean = df_clean.drop_duplicates().reset_index(drop=True)
+
+    summary = {
+        "initial_rows": len(df),
+        "conflicting_rows_removed": n_conflicting,
+        "exact_duplicates_removed": n_duplicates,
+        "final_rows": len(df_clean)
+    }
+
+    return df_clean, summary
+
+# ============================================================
+# 2. Séparation et preprocessing des données
+# ============================================================
 
 def split_dataset(df, target, dataset_small_size=False):
     """
@@ -69,6 +105,48 @@ def split_dataset(df, target, dataset_small_size=False):
 
     return X_train, X_val, X_test, y_train, y_val, y_test, cv
 
+def preprocess_data(X_train, X_val=None, X_test=None):
+    """
+    Standardise les variables non binaires.
+
+    Entrées :
+    - X_train : données d'entraînement.
+    - X_val : données de validation (None pour SPAM).
+    - X_test : données de test.
+
+    Sorties :
+    - X_train_processed, X_val_processed, X_test_processed : données transformées.
+    """
+
+    # Identifier les variables qui ne sont pas binaires (0/1)
+    cols_to_scale = [
+        col for col in X_train.columns
+        if not X_train[col].isin([0, 1]).all()
+    ]
+
+    preprocessor = ColumnTransformer(
+        [("scale", StandardScaler(), cols_to_scale)],
+        remainder="passthrough"
+    )
+
+    # Ajuster uniquement sur le train pour éviter le data leakage
+    X_train_processed = preprocessor.fit_transform(X_train)
+
+    X_val_processed = (
+        preprocessor.transform(X_val) if X_val is not None else None
+    )
+
+    X_test_processed = (
+        preprocessor.transform(X_test) if X_test is not None else None
+    )
+
+    print("Variables standardisées :", cols_to_scale)
+
+    return X_train_processed, X_val_processed, X_test_processed
+
+# ============================================================
+# 3. Visualisation et analyse exploratoire
+# ============================================================
 def covariance_matrix(X_train, y_train, show_values=True):
     """
     Calcule et affiche la matrice de covariance des variables explicatives.
@@ -181,80 +259,9 @@ def scatter_3d(X_train, y_train, i, j, k):
 
     plt.show()
 
-
-#Nettoyage des doublons et des observations avec des labels contradictoires dans spambase
-def clean_spambase_duplicates(df, target="spam"):
-    feature_cols = df.columns.drop(target).tolist()
-
-    # Identifier les observations avec des labels contradictoires
-    conflicting = (
-        df.groupby(feature_cols, dropna=False)[target]
-        .transform("nunique") > 1
-    )
-
-    n_conflicting = int(conflicting.sum())
-
-    # Supprimer ces observations
-    df_clean = df.loc[~conflicting]
-
-    # Supprimer les doublons exacts
-    n_duplicates = int(df_clean.duplicated().sum())
-    df_clean = df_clean.drop_duplicates().reset_index(drop=True)
-
-    summary = {
-        "initial_rows": len(df),
-        "conflicting_rows_removed": n_conflicting,
-        "exact_duplicates_removed": n_duplicates,
-        "final_rows": len(df_clean)
-    }
-
-    return df_clean, summary
-def evaluate_binary_model(model, X_val, y_val):
-    """
-    Évalue un modèle de classification binaire et affiche les métriques clés.
-    """
-    # 1. Prédictions et probabilités
-    y_pred = model.predict(X_val)
-    y_prob = model.predict_proba(X_val)[:, 1]
-    
-    # 2. L'Accuracy (Précision globale)
-    acc = accuracy_score(y_val, y_pred)
-    print(f"--- Évaluation du modèle ---")
-    print(f"Accuracy : {acc * 100:.2f}%")
-
-    # 3. La Matrice de confusion
-    cm = confusion_matrix(y_val, y_pred)
-    print("\nMatrice de confusion :\n", cm)
-
-    # 4. Le Rapport de classification (Précision, Rappel, F1-score)
-    print("\nRapport de classification :\n", classification_report(y_val, y_pred))
-
-    # 5. Le score ROC-AUC
-    roc_auc = roc_auc_score(y_val, y_prob)
-    print(f"ROC-AUC Score : {roc_auc:.4f}")  
-
-
-def evaluate_cross_validation(model, X, y, cv):
-    scoring = [
-        "accuracy",
-        "precision",
-        "recall",
-        "f1",
-        "roc_auc"
-    ]
-    
-    scores = cross_validate(
-        model,
-        X,
-        y,
-        cv=cv,
-        scoring=scoring,
-        n_jobs=1,
-        error_score="raise"
-    )
-    return pd.DataFrame(scores)
-
-
+# ============================================================
+# 4. Entraînement et optimisation des modèles
+# ============================================================
 def logistic_regression(X_train, y_train, X_val=None, y_val=None,
                         cv=None, class_weight=None):
     """
@@ -335,10 +342,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
         for C in C_values:
             for penalty in penalties:
                 # Teste chaque combinaison de C et de régularisation
-                model.set_params(
-                    classifier__C=C,
-                    classifier__penalty=penalty
-                )
+                model.set_params(C=C, penalty=penalty )
 
                 model.fit(X_train, y_train)
                 prob = model.predict_proba(X_val)[:, 1]
@@ -351,10 +355,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
                     best_penalty = penalty
 
         #on selectionne les meilleurs hyperparamètres
-        model.set_params(
-            classifier__C=best_C,
-            classifier__penalty=best_penalty
-        ) 
+        model.set_params(C=best_C, penalty=best_penalty) 
         model.fit(X_train, y_train) #on reentraine le modèle
 
         probabilities = model.predict_proba(X_val)[:, 1]
@@ -385,8 +386,8 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
         "PR-AUC": average_precision_score(y_true, probabilities)
     }
 
-    print("Best C:", model.named_steps["classifier"].C)
-    print("Best penalty:", model.named_steps["classifier"].penalty)
+    print("Best C:", model.C)
+    print("Best penalty:", model.penalty)
     print(f"Best threshold: {best_threshold:.2f}")
 
     for name, score in scores.items():
@@ -394,4 +395,59 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
     return model, best_threshold, scores
 
-   
+
+# ============================================================
+# 5. Évaluation des modèles
+# ============================================================
+
+def evaluate_binary_model(model, X_val, y_val, threshold=0.5):
+    """
+    Évalue un modèle de classification binaire avec un seuil donné.
+
+    Entrées :
+    - model : modèle entraîné.
+    - X_val, y_val : données et labels à évaluer.
+    - threshold : seuil de classification (0.5 par défaut).
+
+    Sortie : affiche les métriques et retourne un dictionnaire de scores.
+    """
+    # 1. Prédictions et probabilités
+    y_prob = model.predict_proba(X_val)[:, 1]
+    y_pred = (y_prob >= threshold).astype(int)
+    
+    # 2. L'Accuracy (Précision globale)
+    acc = accuracy_score(y_val, y_pred)
+    print(f"--- Évaluation du modèle ---")
+    print(f"Accuracy : {acc * 100:.2f}%")
+
+    # 3. La Matrice de confusion
+    cm = confusion_matrix(y_val, y_pred)
+    print("\nMatrice de confusion :\n", cm)
+
+    # 4. Le Rapport de classification (Précision, Rappel, F1-score)
+    print("\nRapport de classification :\n", classification_report(y_val, y_pred))
+
+    # 5. Le score ROC-AUC
+    roc_auc = roc_auc_score(y_val, y_prob)
+    print(f"ROC-AUC Score : {roc_auc:.4f}")  
+
+
+def evaluate_cross_validation(model, X, y, cv):
+    scoring = [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc"
+    ]
+    
+    scores = cross_validate(
+        model,
+        X,
+        y,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=1,
+        error_score="raise"
+    )
+    return pd.DataFrame(scores)
