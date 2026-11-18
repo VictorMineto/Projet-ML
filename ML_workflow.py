@@ -14,6 +14,7 @@ from sklearn.metrics import (
 from sklearn.metrics import precision_recall_curve, average_precision_score
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import cross_validate
 def load_dataset(file_path):
     df = pd.read_csv(file_path)
     return df
@@ -172,6 +173,25 @@ def evaluate_binary_model(model, X_val, y_val):
     roc_auc = roc_auc_score(y_val, y_prob)
     print(f"ROC-AUC Score : {roc_auc:.4f}")  
 
+def evaluate_cross_validation(model, X, y, cv):
+    scoring = [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc"
+    ]
+    
+    scores = cross_validate(
+        model,
+        X,
+        y,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=1,
+        error_score="raise"
+    )
+    return pd.DataFrame(scores)
 
 
 
