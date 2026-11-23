@@ -23,17 +23,30 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, cross_val_predict
 import matplotlib.pyplot as plt
 
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import cross_validate
+
+from pathlib import Path
+import requests
+
+
+
 # ============================================================
 # 1. Chargement et nettoyage des données
 # ============================================================
 
-def load_dataset(file_path):
+def load_dataset(file_path, columns=None):
     """
-    Charge un dataset depuis un fichier CSV.
-    Entrée : file_path (chemin du fichier).
-    Sortie : df (DataFrame contenant les données).
+    Charge un dataset CSV.
+    Entrées :
+    - file_path : chemin du fichier.
+    - columns : noms des colonnes (facultatif).
+    Sortie : df : DataFrame contenant les données.
     """
-    df = pd.read_csv(file_path)
+    if columns is None:
+        df = pd.read_csv(file_path)
+    else:
+        df = pd.read_csv(file_path, header=None, names=columns)
     return df
 
 #Nettoyage des doublons et des observations avec des labels contradictoires dans spambase
@@ -63,6 +76,54 @@ def clean_spambase_duplicates(df, target="spam"):
     }
 
     return df_clean, summary
+
+
+def download_hyperfast_weights():
+    """
+    Télécharge les poids préentraînés de HyperFast si nécessaire.
+
+    Retourne :
+    - path : chemin local du checkpoint.
+    """
+
+    url = "https://ndownloader.figshare.com/files/43484094"
+
+    path = Path.home() / "Models" / "HyperFast" / "hyperfast.ckpt"
+
+    # Créer le dossier si nécessaire
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Vérifier si le modèle est déjà téléchargé
+    if path.exists() and path.stat().st_size > 4_000_000_000:
+        print("Poids HyperFast déjà téléchargés.")
+        return str(path)
+
+    print("Téléchargement des poids HyperFast...")
+
+    # Télécharger d'abord dans un fichier temporaire
+    temp_path = path.with_suffix(".part")
+
+    try:
+        with requests.get(url, stream=True, timeout=(30, 120)) as response:
+            response.raise_for_status()
+
+            with open(temp_path, "wb") as f:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        f.write(chunk)
+
+        # Vérification approximative de la taille du fichier
+        if temp_path.stat().st_size < 4_000_000_000:
+            raise RuntimeError("Téléchargement incomplet.")
+
+        temp_path.replace(path)
+
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    print("Téléchargement terminé !")
+    return str(path)
 
 # ============================================================
 # 2. Séparation et preprocessing des données
@@ -407,11 +468,10 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
     return model, best_threshold, scores
 
-
-
 def hyperfast_classifier(X_train, y_train, cat_features=None,
                          n_ensemble=1, batch_size=1024,
-                         nn_bias=True, stratify_sampling=False):
+                         nn_bias=True, stratify_sampling=False, 
+                         custom_path=None):
     """
     Génère un classifieur HyperFast à partir d'une Hypernetwork préentraînée,
     sans fine-tuning des poids du réseau généré.
@@ -442,7 +502,8 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
         batch_size=batch_size,
         nn_bias=nn_bias,
         stratify_sampling=stratify_sampling,
-        optimization=None
+        optimization=None,
+        custom_path=custom_path
     )
 
     model.fit(X_train, y_train)
@@ -484,6 +545,25 @@ def evaluate_binary_model(model, X_val, y_val, threshold=0.5):
     roc_auc = roc_auc_score(y_val, y_prob)
     print(f"ROC-AUC Score : {roc_auc:.4f}")  
 
+def evaluate_cross_validation(model, X, y, cv):
+    scoring = [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc"
+    ]
+    
+    scores = cross_validate(
+        model,
+        X,
+        y,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=1,
+        error_score="raise"
+    )
+    return pd.DataFrame(scores)
 
 def evaluate_cross_validation(model, X, y, cv):
     scoring = [
