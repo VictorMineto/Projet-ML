@@ -2,6 +2,7 @@ from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.compose import ColumnTransformer
+from hyperfast import HyperFastClassifier
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -25,20 +26,29 @@ import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import cross_validate
 
+from pathlib import Path
+import requests
+
+
 
 # ============================================================
 # 1. Chargement et nettoyage des données
 # ============================================================
 
-
-def load_dataset(file_path):
+def load_dataset(file_path, columns=None):
     """
-    Charge un dataset depuis un fichier CSV.
-    Entrée : file_path (chemin du fichier).
-    Sortie : df (DataFrame contenant les données).
+    Charge un dataset CSV.
+    Entrées :
+    - file_path : chemin du fichier.
+    - columns : noms des colonnes (facultatif).
+    Sortie : df : DataFrame contenant les données.
     """
-    df = pd.read_csv(file_path)
+    if columns is None:
+        df = pd.read_csv(file_path)
+    else:
+        df = pd.read_csv(file_path, header=None, names=columns)
     return df
+
 #Nettoyage des doublons et des observations avec des labels contradictoires dans spambase
 def clean_spambase_duplicates(df, target="spam"):
     feature_cols = df.columns.drop(target).tolist()
@@ -66,6 +76,54 @@ def clean_spambase_duplicates(df, target="spam"):
     }
 
     return df_clean, summary
+
+
+def download_hyperfast_weights():
+    """
+    Télécharge les poids préentraînés de HyperFast si nécessaire.
+
+    Retourne :
+    - path : chemin local du checkpoint.
+    """
+
+    url = "https://ndownloader.figshare.com/files/43484094"
+
+    path = Path.home() / "Models" / "HyperFast" / "hyperfast.ckpt"
+
+    # Créer le dossier si nécessaire
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Vérifier si le modèle est déjà téléchargé
+    if path.exists() and path.stat().st_size > 4_000_000_000:
+        print("Poids HyperFast déjà téléchargés.")
+        return str(path)
+
+    print("Téléchargement des poids HyperFast...")
+
+    # Télécharger d'abord dans un fichier temporaire
+    temp_path = path.with_suffix(".part")
+
+    try:
+        with requests.get(url, stream=True, timeout=(30, 120)) as response:
+            response.raise_for_status()
+
+            with open(temp_path, "wb") as f:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        f.write(chunk)
+
+        # Vérification approximative de la taille du fichier
+        if temp_path.stat().st_size < 4_000_000_000:
+            raise RuntimeError("Téléchargement incomplet.")
+
+        temp_path.replace(path)
+
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    print("Téléchargement terminé !")
+    return str(path)
 
 # ============================================================
 # 2. Séparation et preprocessing des données
@@ -267,6 +325,29 @@ def scatter_3d(X_train, y_train, i, j, k):
 # ============================================================
 # 4. Entraînement et optimisation des modèles
 # ============================================================
+def optimize_threshold(y_true, probabilities):
+    """
+    Détermine le seuil qui maximise le F1-score.
+
+    y_true : vrais labels
+    probabilities : probabilités prédites de la classe 1
+
+    Retourne : meilleur seuil 
+    """
+    # Threshold optimization pour maximiser le F1-score
+    best_threshold = 0.5
+    best_f1 = -1
+
+    for threshold in np.arange(0.05, 1, 0.05):
+        #on convertit les proba en classes selon le seuil testé
+        predictions = (probabilities >= threshold).astype(int)
+        score = f1_score(y_true, predictions, zero_division=0)
+        #on conserve le seuil donnant le meilleur F1-score
+        if score > best_f1:
+            best_f1 = score
+            best_threshold = threshold
+    return best_threshold
+
 def logistic_regression(X_train, y_train, X_val=None, y_val=None,
                         cv=None, class_weight=None):
     """
@@ -284,7 +365,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
        et deux régularisations (L1 et L2).
     2. Sélectionne les meilleurs hyperparamètres selon l'Average Precision.
     3. Utilise la validation croisée si cv est fourni, sinon X_val et y_val.
-    4. Cherche le meilleur seuil entre 0.05 et 0.95 pour maximiser le F1-score.
+    4. Cherche le meilleur seuil.
     5. Calcule la Precision, le Recall, le F1-score, la Balanced Accuracy
        et l'Average Precision.
 
@@ -337,7 +418,6 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
             method="predict_proba" #retourne les proba, pas les classes
         )[:, 1] #on garde les proba de classe 1
 
-
         y_true = y_train
 
     else:
@@ -366,19 +446,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
         probabilities = model.predict_proba(X_val)[:, 1]
         y_true = y_val
 
-    # Threshold optimization pour maximiser le F1-score
-    best_threshold = 0.5
-    best_f1 = -1
-
-    for threshold in np.arange(0.05, 1, 0.05):
-        #on convertit les proba en classes selon le seuil testé
-        predictions = (probabilities >= threshold).astype(int)
-        score = f1_score(y_true, predictions, zero_division=0)
-        #on conserve le seuil donnant le meilleur F1-score
-        if score > best_f1:
-            best_f1 = score
-            best_threshold = threshold
-
+    best_threshold=optimize_threshold(y_true,probabilities)    
     # Prédictions avec le seuil optimal
     predictions = (probabilities >= best_threshold).astype(int)
 
@@ -400,6 +468,47 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
     return model, best_threshold, scores
 
+def hyperfast_classifier(X_train, y_train, cat_features=None,
+                         n_ensemble=1, batch_size=1024,
+                         nn_bias=True, stratify_sampling=False, 
+                         custom_path=None):
+    """
+    Génère un classifieur HyperFast à partir d'une Hypernetwork préentraînée,
+    sans fine-tuning des poids du réseau généré.
+
+    Paramètres :
+    - X_train : données d'entraînement nettoyées et non standardisées.
+    - y_train : labels d'entraînement.
+    - cat_features : indices des variables catégorielles (None par défaut).
+    - n_ensemble : nombre de classifieurs générés pour combiner leurs prédictions.
+    - batch_size : nombre d'observations utilisées par échantillon de génération.
+    - nn_bias : active ou désactive la correction par plus proches voisins.
+    - stratify_sampling : conserve les proportions des classes lors de l'échantillonnage.
+
+    Retourne :
+    - model : modèle HyperFast prêt à effectuer des prédictions.
+    """
+
+    X_train = np.asarray(X_train)
+    y_train = np.asarray(y_train).ravel()
+
+    if cat_features is None:
+        cat_features = []
+
+    model = HyperFastClassifier(
+        device="cpu",
+        cat_features=cat_features,
+        n_ensemble=n_ensemble,
+        batch_size=batch_size,
+        nn_bias=nn_bias,
+        stratify_sampling=stratify_sampling,
+        optimization=None,
+        custom_path=custom_path
+    )
+
+    model.fit(X_train, y_train)
+
+    return model
 
 # ============================================================
 # 5. Évaluation des modèles
