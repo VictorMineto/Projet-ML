@@ -1,8 +1,6 @@
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
-from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.compose import ColumnTransformer
-from hyperfast import HyperFastClassifier
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -13,12 +11,13 @@ from sklearn.metrics import (
     f1_score,
     balanced_accuracy_score,
     average_precision_score,
-    precision_recall_curve,
     accuracy_score, 
     confusion_matrix, 
-    classification_report, 
-    roc_auc_score
+    roc_auc_score,
+    fbeta_score
 )
+from sklearn.metrics import ConfusionMatrixDisplay
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, cross_val_predict
 import matplotlib.pyplot as plt
@@ -325,12 +324,15 @@ def scatter_3d(X_train, y_train, i, j, k):
 # ============================================================
 # 4. Entraînement et optimisation des modèles
 # ============================================================
-def optimize_threshold(y_true, probabilities):
+def optimize_threshold(y_true, probabilities,beta=1,start=0.05, stop=1, step=0.05):
     """
     Détermine le seuil qui maximise le F1-score.
 
     y_true : vrais labels
     probabilities : probabilités prédites de la classe 1
+    - beta=1 : F1-score (équilibre Precision/Recall).
+    - beta=2 : F2-score (privilégie le Recall, Diabetes).
+    - beta=0.5 : F0.5-score (privilégie la Precision, SPAM).
 
     Retourne : meilleur seuil 
     """
@@ -338,11 +340,14 @@ def optimize_threshold(y_true, probabilities):
     best_threshold = 0.5
     best_f1 = -1
 
-    for threshold in np.arange(0.05, 1, 0.05):
+    for threshold in np.arange(start, stop, step):
         #on convertit les proba en classes selon le seuil testé
         predictions = (probabilities >= threshold).astype(int)
-        score = f1_score(y_true, predictions, zero_division=0)
-        #on conserve le seuil donnant le meilleur F1-score
+        score = fbeta_score(
+            y_true, predictions,
+            beta=beta,
+            zero_division=0
+        )        #on conserve le seuil donnant le meilleur F1-score
         if score > best_f1:
             best_f1 = score
             best_threshold = threshold
@@ -377,7 +382,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
     C_values = [0.01, 0.1, 1, 10, 100] # c controle la force de la régularisation
     penalties = ["l1", "l2"]
-
+    beta=2 if cv is None else 0.5
     #on fixe le solver
     #Celui utilisé par défaut (lbfgs) ne prend pas en charge la régularisation L1
 
@@ -445,26 +450,27 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
         probabilities = model.predict_proba(X_val)[:, 1]
         y_true = y_val
-
-    best_threshold=optimize_threshold(y_true,probabilities)    
     # Prédictions avec le seuil optimal
+    best_threshold = optimize_threshold(
+        y_true,
+        probabilities,
+        start=0.05,
+        stop=1,
+        step=0.01,
+        beta=beta
+    )   
+
     predictions = (probabilities >= best_threshold).astype(int)
 
-    # Calcul des métriques sur les données de validation
-    scores = {
-        "Precision": precision_score(y_true, predictions, zero_division=0),
-        "Recall": recall_score(y_true, predictions, zero_division=0),
-        "F1": f1_score(y_true, predictions, zero_division=0),
-        "Balanced Accuracy": balanced_accuracy_score(y_true, predictions),
-        "PR-AUC": average_precision_score(y_true, probabilities)
-    }
-
-    print("Best C:", model.C)
-    print("Best penalty:", model.penalty)
-    print(f"Best threshold: {best_threshold:.2f}")
-
-    for name, score in scores.items():
-        print(f"{name}: {score:.3f}")
+    # Évaluation avec notre fonction commune
+    scores = evaluate_binary_model(
+        model,
+        X_val if cv is None else None,
+        y_true,
+        threshold=best_threshold,
+        cv=cv,
+        probabilities=probabilities
+    )
 
     return model, best_threshold, scores
 
@@ -472,6 +478,7 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
                          n_ensemble=1, batch_size=1024,
                          nn_bias=True, stratify_sampling=False, 
                          custom_path=None):
+    from hyperfast import HyperFastClassifier
     """
     Génère un classifieur HyperFast à partir d'une Hypernetwork préentraînée,
     sans fine-tuning des poids du réseau généré.
@@ -514,36 +521,84 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
 # 5. Évaluation des modèles
 # ============================================================
 
-def evaluate_binary_model(model, X_val, y_val, threshold=0.5):
+def evaluate_binary_model(model, X, y, threshold=0.5,
+                          cv=None, probabilities=None):
     """
-    Évalue un modèle de classification binaire avec un seuil donné.
+    Évalue un modèle de classification binaire.
 
-    Entrées :
+    Paramètres :
     - model : modèle entraîné.
-    - X_val, y_val : données et labels à évaluer.
-    - threshold : seuil de classification (0.5 par défaut).
+    - X, y : données et labels à évaluer.
+    - threshold : seuil de classification.
+    - cv : None pour Diabetes.
+    - probabilities : probabilités déjà calculées (facultatif).
 
-    Sortie : affiche les métriques et retourne un dictionnaire de scores.
+    Retourne :
+    - scores : dictionnaire des métriques.
     """
-    # 1. Prédictions et probabilités
-    y_prob = model.predict_proba(X_val)[:, 1]
-    y_pred = (y_prob >= threshold).astype(int)
-    
-    # 2. L'Accuracy (Précision globale)
-    acc = accuracy_score(y_val, y_pred)
-    print(f"--- Évaluation du modèle ---")
-    print(f"Accuracy : {acc * 100:.2f}%")
 
-    # 3. La Matrice de confusion
-    cm = confusion_matrix(y_val, y_pred)
-    print("\nMatrice de confusion :\n", cm)
+    # Calculer les probabilités
+    if probabilities is None:
+        probabilities = model.predict_proba(X)[:, 1]
 
-    # 4. Le Rapport de classification (Précision, Rappel, F1-score)
-    print("\nRapport de classification :\n", classification_report(y_val, y_pred))
+    predictions = (probabilities >= threshold).astype(int)
 
-    # 5. Le score ROC-AUC
-    roc_auc = roc_auc_score(y_val, y_prob)
-    print(f"ROC-AUC Score : {roc_auc:.4f}")  
+    # Matrice de confusion
+    cm = confusion_matrix(y, predictions, labels=[0, 1])
+    tn, fp, fn, tp = cm.ravel()
+
+    # Calcul des métriques
+    scores = {
+        "Accuracy": accuracy_score(y, predictions),
+        "Precision": precision_score(y, predictions, zero_division=0),
+        "Recall": recall_score(y, predictions, zero_division=0),
+        "F1": f1_score(y, predictions, zero_division=0),
+        "F2": fbeta_score(y, predictions, beta=2, zero_division=0),
+        "F0.5": fbeta_score(y, predictions, beta=0.5, zero_division=0),
+        "Balanced Accuracy": balanced_accuracy_score(y, predictions),
+        "PR-AUC": average_precision_score(y, probabilities),
+        "ROC-AUC": roc_auc_score(y, probabilities),
+        "False Positives": int(fp),
+        "False Negatives": int(fn)
+    }
+
+    # Affichage des métriques prioritaires
+    if cv is None:
+        print("\n--- Métriques choisies pour Diabetes ---")
+        selected_metrics = ["Balanced Accuracy", "Precision", "F2"]
+    else:
+        print("\n--- Métriques choisies pour SPAM ---")
+        selected_metrics = ["Accuracy", "Recall", "F0.5"]
+
+    for name in selected_metrics:
+        print(f"{name}: {scores[name]:.3f}")
+
+    # Autres métriques, sans répétition
+    print("\n--- Autres métriques ---")
+
+    for name, value in scores.items():
+        if name not in selected_metrics:
+            if name in ["False Positives", "False Negatives"]:
+                print(f"{name}: {value}")
+            else:
+                print(f"{name}: {value:.3f}")
+
+    # Matrice de confusion graphique
+    fig, ax = plt.subplots(figsize=(5, 4))
+
+    disp = ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=["Classe 0", "Classe 1"]
+    )
+
+    disp.plot(ax=ax, cmap="Blues", values_format="d", colorbar=False)
+
+    ax.set_title("Matrice de confusion")
+    plt.tight_layout()
+    plt.show()
+
+    return scores
+
 
 def evaluate_cross_validation(model, X, y, cv):
     scoring = [
@@ -565,22 +620,3 @@ def evaluate_cross_validation(model, X, y, cv):
     )
     return pd.DataFrame(scores)
 
-def evaluate_cross_validation(model, X, y, cv):
-    scoring = [
-        "accuracy",
-        "precision",
-        "recall",
-        "f1",
-        "roc_auc"
-    ]
-    
-    scores = cross_validate(
-        model,
-        X,
-        y,
-        cv=cv,
-        scoring=scoring,
-        n_jobs=1,
-        error_score="raise"
-    )
-    return pd.DataFrame(scores)
