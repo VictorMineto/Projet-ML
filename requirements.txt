@@ -6,4 +6,4 @@ scikit-learn
 jupyter
 ipykernel
 xgboost
-hyperfast (pour l'inster, executez cette ligne dans le terminal; python -m pip install hyperfast==1.0.6 --index-url https://pypi.org/simple)
+#hyperfast (pour l'installer, executez cette ligne dans le terminal; python -m pip install hyperfast==1.0.6 --index-url https://pypi.org/simple)
