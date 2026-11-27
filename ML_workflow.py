@@ -27,6 +27,7 @@ from sklearn.model_selection import cross_validate
 
 from pathlib import Path
 import requests
+from hyperfast import HyperFastClassifier
 
 
 
@@ -478,7 +479,7 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
                          n_ensemble=1, batch_size=1024,
                          nn_bias=True, stratify_sampling=False, 
                          custom_path=None):
-    from hyperfast import HyperFastClassifier
+    #from hyperfast import HyperFastClassifier
     """
     Génère un classifieur HyperFast à partir d'une Hypernetwork préentraînée,
     sans fine-tuning des poids du réseau généré.
