@@ -3,6 +3,12 @@ pandas
 matplotlib
 seaborn
 scikit-learn
+scipy
 jupyter
 ipykernel
 xgboost
+imbalanced-learn
+requests
+tensorflow
+scikeras
+hyperfast==1.0.6
