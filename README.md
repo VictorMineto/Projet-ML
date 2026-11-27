@@ -1,93 +1,368 @@
-# Projet TML
+# Projet de Machine Learning — Classification binaire
 
+Ce projet compare plusieurs méthodes de **classification binaire** sur deux jeux de données : **Diabetes** et **Spambase (SPAM)**. L'objectif est de construire un pipeline commun pour préparer les données, entraîner les modèles, choisir un seuil de décision et comparer leurs performances en tenant compte du **coût différent des erreurs**.
 
+## 1. Jeux de données et objectifs
 
-## Getting started
+| Dataset | Taille initiale | Classe 0 | Classe 1 | Déséquilibre approximatif |
+|---|---:|---|---|---|
+| **Diabetes** (CDC BRFSS) | 253 680 observations | Non diabétique | Diabétique | 86 % / 14 % |
+| **SPAM** (UCI Spambase) | 4 601 observations | Email légitime | Spam | 61 % / 39 % |
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+### Pourquoi des objectifs différents ?
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- **Diabetes :** on préfère accepter davantage de **faux positifs** (fausses alertes) plutôt que manquer une personne diabétique (**faux négatif**). On cherche donc surtout un bon **Recall** de la classe 1, avec le **F2-score** comme score de compromis. On surveille également la **Balanced Accuracy** et l'Accuracy. Il s'agit d'une logique de **dépistage**, et non d'un diagnostic médical.
+- **SPAM :** on préfère laisser passer quelques spams (**faux négatifs**) plutôt que placer un email légitime dans les spams (**faux positifs**). On privilégie donc la **Precision** de la classe 1, le **F0.5-score**, tout en surveillant l'Accuracy.
 
-## Add your files
+## 2. Organisation du code
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```text
+projet-tml/
+├── EDA/
+│   ├── diabetes_visualisation.ipynb
+│   └── spambase_visualisation.ipynb
+├── .gitignore
+├── ML_workflow.py
+├── README.md
+├── diabetes.ipynb
+├── diabetes_cleaning.ipynb
+├── requirements.txt
+└── spambase.ipynb
 ```
-cd existing_repo
-git remote add origin https://gitlab.imt-atlantique.fr/t24menic/projet-tml.git
-git branch -M main
-git push -uf origin main
+
+
+Les fonctions communes développées ou discutées dans `ML_workflow.py` incluent :
+
+- `load_dataset()` : chargement des datasets ; pour SPAM, les noms des variables proviennent du fichier `.names`.
+- `clean_spambase_duplicates()` : traitement des doublons et des observations aux labels contradictoires.
+- `split_dataset()` : séparation stratifiée entre entraînement, validation et test.
+- `preprocess_data()` : standardisation des variables non binaires, à partir du train uniquement.
+- `logistic_regression()` : recherche des hyperparamètres et du seuil optimal.
+- `optimize_threshold()` : recherche d'un seuil de classification maximisant un F-beta-score.
+- `evaluate_binary_model()` : calcul des métriques et visualisation de la matrice de confusion.
+- `evaluate_cross_validation()` : scores par fold avec scikit-learn (facultatif).
+- `download_hyperfast_weights()` et `hyperfast_classifier()` : téléchargement du checkpoint et utilisation de HyperFast, sans fine-tuning.
+
+## 3. Installation
+```bash
+python -m pip install -r requirements.txt
 ```
 
-## Integrate with your tools
+Les principales bibliothèques utilisées sont `numpy`, `pandas`, `scikit-learn`, `matplotlib`, `seaborn`, ainsi que `imbalanced-learn` pour les expérimentations de rééchantillonnage. HyperFast utilise également `torch`, `hyperfast` et `requests`.
 
-* [Set up project integrations](https://gitlab.imt-atlantique.fr/t24menic/projet-tml/-/settings/integrations)
+## 4. Découpage des données et prévention du data leakage
 
-## Collaborate with your team
+Le découpage est stratifié afin de conserver des proportions de classes comparables.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+| Dataset | Train | Validation | Test final |
+|---|---:|---|---:|
+| **Diabetes** | 60 % | 20 % | 20 % |
+| **SPAM** | 80 % | Validation croisée stratifiée à 5 folds sur le train | 20 % |
 
-## Test and Deploy
+- On standardise seulement les variables qui ne sont pas binaires, lorsque le modèle en a besoin (notamment la régression logistique et le KNN).
+- En validation croisée, le scaler doit être ajusté à l'intérieur de chaque fold. On standardise train avant la CV pour éviter les fuites d'information.
+- Ne jamais rééquilibrer ou ajuster le preprocessing sur `X_val` ou `X_test`. Le jeu de test doit rester indépendant jusqu'à l'évaluation finale.
 
-Use the built-in continuous integration in GitLab.
+### Nettoyage des données
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+#### Diabetes
 
-***
+| Analyse | Résultat |
+|---|---|
+| Observations | 253 680 |
+| Variables | Majoritairement binaires (0/1) ou discrétisées en niveaux |
+| Doublons exacts | 24 206 (9,5 %) |
+| Doublons sur les features | 25 772 |
 
-# Editing this README
+| Hypothèses | Justification |
+|---|---|
+| Variables peu détaillées | Les valeurs binaires et discrétisées favorisent les profils identiques |
+| Individus différents | Plusieurs personnes peuvent partager les mêmes caractéristiques |
+| Absence d'identifiant | Impossible de vérifier s'il s'agit du même individu |
+| Labels contradictoires | Des profils identiques peuvent avoir des diagnostics différents |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+**Décision : conserver les doublons**, car ils peuvent correspondre à des individus distincts.
 
-## Suggestions for a good README
+#### SPAM
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+| Analyse | Résultat |
+|---|---|
+| Observations | 4 601 |
+| Variables | Principalement des fréquences de mots et de caractères, ainsi que des statistiques sur les majuscules |
+| Doublons exacts | 391 |
+| Doublons sur les features | 394 |
 
-## Name
-Choose a self-explaining name for your project.
+| Hypothèses | Justification |
+|---|---|
+| Variables plus précises | Les fréquences numériques permettent de mieux différencier les emails |
+| Emails répétés | Les doublons exacts peuvent surreprésenter certains messages |
+| Labels contradictoires | Deux emails différents peuvent partager les mêmes caractéristiques |
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+**Stratégie :** supprimer les doublons exacts si confirmé dans le notebook de nettoyage, tout en examinant les profils contradictoires.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+**Différence principale :** les doublons sont plus plausibles naturellement dans Diabetes (variables binaires et discrétisées), tandis que dans SPAM, les nombreuses fréquences numériques rendent les profils identiques plus remarquables.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## 5. Modèles de classification
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### Méthodologie commune
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+| | Diabetes | SPAM |
+|---|---|---|
+| Classe positive (1) | Individu diabétique | E-mail indésirable |
+| Répartition (classe 0 / classe 1) | 86 % / 14 % | 61 % / 39 % |
+| Erreur à limiter | Faux négatifs | Faux positifs |
+| Justification | Limiter les cas de diabète non détectés | Éviter de classer des e-mails légitimes comme spam |
+| Optimisation du seuil | F2-score | F0.5-score |
+| **Métriques principales** | **F2, Recall** | **F0.5, Precision** |
+| Métriques complémentaires | Balanced Accuracy, Precision | Accuracy, Recall |
+| Validation | Train / Validation / Test (60/20/20) | Train / Test (80/20), CV stratifiée à 5 folds |
+| Sélection des hyperparamètres | Jeu de validation | Validation croisée sur le train |
+| Optimisation du seuil | Prédictions sur validation | Prédictions hors fold (OOF) |
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+**Justification de la méthodologie**
+- Le F2-score accorde davantage d'importance au Recall, tandis que le F0.5-score favorise la Precision.
+- La Balanced Accuracy est privilégiée pour Diabetes en raison du déséquilibre important entre les classes.
+- La validation croisée est privilégiée pour SPAM afin de mieux exploiter un dataset de taille plus réduite.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### 1. Régression logistique
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+**Présentation du modèle**
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+| Élément | Description |
+|---|---|
+| **Principe** | Modèle linéaire estimant la probabilité d'appartenance à la classe positive à l'aide d'une fonction sigmoïde. |
+| **Motivation du choix** | Modèle de référence permettant d'évaluer l'apport de méthodes de classification plus complexes. |
+| **Spécifications** | Standardisation des variables et régularisation L1 ou L2. |
+| **Gestion du déséquilibre** | Pondération des classes pendant l'entraînement et optimisation du seuil de classification. |
+| **Avantages** | Rapide, interprétable, faible coût de calcul. |
+| **Inconvénients** | Frontière de décision linéaire, incapacité à modéliser directement les relations non linéaires. |
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+**Hyperparamètres**
 
-## License
-For open source projects, say how it is licensed.
+| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+|---|---|---|
+| `C` | Inverse de la force de régularisation : plus C est grand, plus la régularisation est faible. | 0.01, 0.1, 1, 10, 100 |
+| `penalty` | Type de régularisation : L1 favorise des coefficients nuls, tandis que L2 réduit leur amplitude. | L1, L2 |
+| `class_weight` | Pondération de la contribution de chaque classe à la fonction de coût. | None, balanced, poids personnalisés |
+| `solver` | Algorithme utilisé pour optimiser les coefficients du modèle. | Fixé : saga (Diabetes), liblinear (SPAM) |
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Le solveur `saga` est privilégié pour Diabetes en raison de la taille importante du dataset, tandis que `liblinear` est adapté au problème de classification binaire SPAM, de taille plus réduite.
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Hyperparamètres | C=1, L1, class_weight={0:1, 1:2} | C=100, L2, balanced |
+| Seuil optimisé (F2 / F0.5) | | |
+| Balanced Accuracy / Accuracy sur test | | |
+| Precision sur test | | |
+| Recall sur test | | |
+| F2 / F0.5 sur test | | |
+| Temps de calcul | | |
+
+### 2. Linear Discriminant Analysis (LDA)
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | |
+| **Motivation du choix** | |
+| **Spécifications** | |
+| **Gestion du déséquilibre** | |
+| **Avantages** | |
+| **Inconvénients** | |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+|---|---|---|
+| | | |
+| | | |
+| | | |
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Hyperparamètres retenus | | |
+| Seuil retenu | | |
+| Résultats finaux sur test | | |
+
+---
+
+### 3. K-Nearest Neighbors (KNN)
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | |
+| **Motivation du choix** | |
+| **Spécifications** | |
+| **Gestion du déséquilibre** | |
+| **Avantages** | |
+| **Inconvénients** | |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+|---|---|---|
+| | | |
+| | | |
+| | | |
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Hyperparamètres retenus | | |
+| Seuil retenu | | |
+| Résultats finaux sur test | | |
+
+---
+
+### 4. Random Forest
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | |
+| **Motivation du choix** | |
+| **Spécifications** | |
+| **Gestion du déséquilibre** | |
+| **Avantages** | |
+| **Inconvénients** | |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+|---|---|---|
+| | | |
+| | | |
+| | | |
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Hyperparamètres retenus | | |
+| Seuil retenu | | |
+| Résultats finaux sur test | | |
+
+---
+
+### 5. XGBoost
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | |
+| **Motivation du choix** | |
+| **Spécifications** | |
+| **Gestion du déséquilibre** | |
+| **Avantages** | |
+| **Inconvénients** | |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+|---|---|---|
+| | | |
+| | | |
+| | | |
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Hyperparamètres retenus | | |
+| Seuil retenu | | |
+| Résultats finaux sur test | | |
+
+---
+
+### 6. HyperFast — Transfer Learning par méta-apprentissage
+Nous souhaitions initialement appliquer le Transfer Learning aux données tabulaires, comme cela se fait couramment en classification d'images. Cependant, contrairement aux images qui partagent des caractéristiques communes telles que les contours, les formes et les textures, les données tabulaires présentent des structures et des variables très différentes d'un dataset à l'autre. Cela rend le choix d'un modèle préentraîné et son adaptation plus difficiles. Nous avons donc choisi **HyperFast**, un modèle préentraîné sur de nombreuses tâches de classification issues notamment d'OpenML. HyperFast utilise une hypernetwork pour générer directement les poids d'un réseau de classification adapté au dataset cible à partir d'un sous-ensemble de données d'entraînement étiquetées, sans nécessiter de réentraîner l'hypernetwork.
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | Hypernetwork préentraînée générant les poids d'un réseau de classification à partir d'un sous-ensemble de données d'entraînement étiquetées. |
+| **Motivation du choix** | Étudier l'apport du transfert de connaissances par rapport aux modèles entraînés à partir de zéro. |
+| **Spécifications** | Checkpoint préentraîné (~4,7 Go), exécution sur CPU. |
+| **Gestion du déséquilibre** | Échantillonnage stratifié et optimisation du seuil de classification. |
+| **Avantages** | Exploitation d'un préentraînement sur plusieurs tâches, génération rapide d'un classifieur adapté, absence de réentraînement de l'hypernetwork. |
+| **Inconvénients** | Checkpoint volumineux, consommation mémoire élevée, coût de calcul sur CPU, sensibilité à l'échantillonnage et calibration des probabilités à vérifier. |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs à tester / utilisées |
+|---|---|---|
+| `n_ensemble` | Nombre de réseaux générés dont les prédictions sont combinées. | 1, 4 |
+| `batch_size` | Nombre d'observations échantillonnées pour générer chaque réseau. | 512, 1024, 2048 |
+| `nn_bias` | Ajustement des scores de classification à partir des plus proches voisins. | True, False |
+| `stratify_sampling` | Conservation des proportions des classes lors de l'échantillonnage interne. | True, False |
+
+L'échantillonnage stratifié conserve les proportions initiales des classes, mais ne permet pas à lui seul de corriger leur déséquilibre.
+
+L'augmentation de `n_ensemble` et de `batch_size` permet d'exploiter davantage d'informations issues des données d'entraînement, au prix d'un coût de calcul et d'une consommation mémoire plus importants.
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Configuration initiale | n_ensemble=1, batch_size=1024, nn_bias=True, stratify_sampling=True | Même configuration |
+| Seuil exploratoire précédent | | |
+| Hyperparamètres finaux | | |
+| Seuil optimisé (F2 / F0.5) | | |
+| Balanced Accuracy / Accuracy sur test | | |
+| Precision sur test | | |
+| Recall sur test | | |
+| F2 / F0.5 sur test | | |
+| Temps de calcul | | |
+
+
+**Limite méthodologique : risque de data leakage**
+
+Le dataset Spambase figure parmi les jeux de données utilisés lors du méta-entraînement publié d'HyperFast.
+
+Il existe donc un risque de recouvrement entre les données de préentraînement et les données utilisées dans notre projet. Si le checkpoint employé correspond à ce préentraînement, la séparation locale entre les jeux d'entraînement et de test ne suffit pas à garantir l'indépendance des données d'évaluation.
+
+Les résultats d'HyperFast sur SPAM sont ainsi considérés comme exploratoires et doivent être interprétés avec prudence. Ils ne sont pas intégrés directement au classement principal des modèles.
+
+---
+
+### Comparaison finale des modèles
+
+Les résultats seront renseignés après la sélection définitive des hyperparamètres, l'optimisation des seuils et l'évaluation sur les jeux de test.
+
+Un DummyClassifier prédisant systématiquement la classe majoritaire peut servir de référence minimale. Pour Diabetes, cette stratégie permettrait d'atteindre environ 86 % d'Accuracy sans détecter aucun cas positif, ce qui illustre les limites de cette métrique sur des données déséquilibrées.
+
+#### Diabetes
+
+| Modèle | Balanced Accuracy | Precision | Recall | **F2** | Seuil | 
+|---|---|---|---|---|---|
+| DummyClassifier (baseline) | 0.50 | 0.00 | 0.00 | 0.00 | N/A |
+| Logistic Regression | | | | | | 
+| LDA | | | | | | 
+| KNN | | | | | |
+| Random Forest | | | | | | 
+| XGBoost | | | | | | 
+| HyperFast | | | | | | 
+
+#### SPAM
+
+| Modèle | Accuracy | Precision | Recall | **F0.5** | Seuil |
+|---|---|---|---|---|---|
+| DummyClassifier (baseline) | ≈ 0.61 | 0.00 | 0.00 | 0.00 | N/A |
+| Logistic Regression | | | | | | 
+| LDA | | | | | | 
+| KNN | | | | | | 
+| Random Forest | | | | | | 
+| XGBoost | | | | | | 
+| HyperFast (exploratoire)* | | | | | | 
