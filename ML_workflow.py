@@ -6,15 +6,16 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
 from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    classification_report,
     precision_score,
+    roc_auc_score,
     recall_score,
     f1_score,
+    fbeta_score,
     balanced_accuracy_score,
-    average_precision_score,
-    accuracy_score, 
-    confusion_matrix, 
-    roc_auc_score,
-    fbeta_score
+    average_precision_score
 )
 from sklearn.metrics import ConfusionMatrixDisplay
 
@@ -213,15 +214,15 @@ def preprocess_data(X_train, X_val=None, X_test=None):
 def covariance_matrix(X_train, y_train, show_values=True):
     """
     Calcule et affiche la matrice de covariance des variables explicatives.
-    
+
     Entrées :
     - X_train : DataFrame des variables d'entraînement.
     - y_train : labels (non utilisés dans cette fonction).
     - show_values : affiche ou masque les valeurs sur la heatmap.
-    
+
     Sortie : cov (matrice de covariance sous forme de DataFrame).
     """
-    
+
     cov = X_train.cov()
     n = len(X_train.columns)
 
@@ -253,7 +254,7 @@ def scatter_2d(X_train, y_train, pairs):
 
     Sortie : aucune (affiche les graphiques).
     """
-    
+
     X = X_train.to_numpy()
     y = y_train.to_numpy()
     feature_names = X_train.columns
@@ -335,7 +336,7 @@ def optimize_threshold(y_true, probabilities,beta=1,start=0.05, stop=1, step=0.0
     - beta=2 : F2-score (privilégie le Recall, Diabetes).
     - beta=0.5 : F0.5-score (privilégie la Precision, SPAM).
 
-    Retourne : meilleur seuil 
+    Retourne : meilleur seuil
     """
     # Threshold optimization pour maximiser le F1-score
     best_threshold = 0.5
@@ -401,7 +402,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
     )
 
     # Hyperparameter tuning
-    if cv is not None: 
+    if cv is not None:
         #cas du petit dataset
         #tester toutes les combinaisons possibles
         search = GridSearchCV(
@@ -428,7 +429,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
     else:
         #cas du grand dataset
-        best_score = -1 
+        best_score = -1
 
         for C in C_values:
             for penalty in penalties:
@@ -440,13 +441,13 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
                 score = average_precision_score(y_val, prob)
 
                 # on conserve la combinaison avec la meilleure Average Precision
-                if score > best_score: 
+                if score > best_score:
                     best_score = score
                     best_C = C
                     best_penalty = penalty
 
         #on selectionne les meilleurs hyperparamètres
-        model.set_params(C=best_C, penalty=best_penalty) 
+        model.set_params(C=best_C, penalty=best_penalty)
         model.fit(X_train, y_train) #on reentraine le modèle
 
         probabilities = model.predict_proba(X_val)[:, 1]
@@ -459,7 +460,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
         stop=1,
         step=0.01,
         beta=beta
-    )   
+    )
 
     predictions = (probabilities >= best_threshold).astype(int)
 
@@ -477,7 +478,7 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
 
 def hyperfast_classifier(X_train, y_train, cat_features=None,
                          n_ensemble=1, batch_size=1024,
-                         nn_bias=True, stratify_sampling=False, 
+                         nn_bias=True, stratify_sampling=False,
                          custom_path=None):
     #from hyperfast import HyperFastClassifier
     """
@@ -521,6 +522,7 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
 # ============================================================
 # 5. Évaluation des modèles
 # ============================================================
+
 
 def evaluate_binary_model(model, X, y, threshold=0.5,
                           cv=None, probabilities=None):
@@ -600,6 +602,10 @@ def evaluate_binary_model(model, X, y, threshold=0.5,
 
     return scores
 
+    # 7. PR-AUC (Average Precision)
+    pr_auc = average_precision_score(y_val, y_prob)
+    print(f"PR-AUC (Average Precision) : {pr_auc:.4f}")
+
 
 def evaluate_cross_validation(model, X, y, cv):
     scoring = [
@@ -609,7 +615,7 @@ def evaluate_cross_validation(model, X, y, cv):
         "f1",
         "roc_auc"
     ]
-    
+
     scores = cross_validate(
         model,
         X,
@@ -620,4 +626,19 @@ def evaluate_cross_validation(model, X, y, cv):
         error_score="raise"
     )
     return pd.DataFrame(scores)
+
+def summarize_binary_model(model, X, y, name):
+    y_pred = model.predict(X)
+    y_proba = model.predict_proba(X)[:, 1]
+
+    return {
+        "model": name,
+        "accuracy": accuracy_score(y, y_pred),
+        "balanced_accuracy": balanced_accuracy_score(y, y_pred),
+        "precision": precision_score(y, y_pred, zero_division=0),
+        "recall": recall_score(y, y_pred, zero_division=0),
+        "f1": f1_score(y, y_pred, zero_division=0),
+        "roc_auc": roc_auc_score(y, y_proba),
+        "pr_auc_ap": average_precision_score(y, y_proba),
+    }
 
