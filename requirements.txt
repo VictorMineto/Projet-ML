@@ -3,7 +3,12 @@ pandas
 matplotlib
 seaborn
 scikit-learn
+scipy
 jupyter
 ipykernel
 xgboost
-#hyperfast (pour l'installer, executez cette ligne dans le terminal; python -m pip install hyperfast==1.0.6 --index-url https://pypi.org/simple)
+imbalanced-learn
+requests
+tensorflow
+scikeras
+hyperfast==1.0.6
