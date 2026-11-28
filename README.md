@@ -60,7 +60,7 @@ Le découpage est stratifié afin de conserver des proportions de classes compar
 | **SPAM** | 80 % | Validation croisée stratifiée à 5 folds sur le train | 20 % |
 
 - On standardise seulement les variables qui ne sont pas binaires, lorsque le modèle en a besoin (notamment la régression logistique et le KNN).
-- En validation croisée, le scaler doit être ajusté à l'intérieur de chaque fold. On standardise train avant la CV pour éviter les fuites d'information.
+- En validation croisée, le scaler doit être ajusté à l'intérieur de chaque fold.
 - Ne jamais rééquilibrer ou ajuster le preprocessing sur `X_val` ou `X_test`. Le jeu de test doit rester indépendant jusqu'à l'évaluation finale.
 
 ### Nettoyage des données
@@ -284,7 +284,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 ---
 
-### 6. HyperFast — Transfer Learning par méta-apprentissage
+### HyperFast — Transfer Learning 
 Nous souhaitions initialement appliquer le Transfer Learning aux données tabulaires, comme cela se fait couramment en classification d'images. Cependant, contrairement aux images qui partagent des caractéristiques communes telles que les contours, les formes et les textures, les données tabulaires présentent des structures et des variables très différentes d'un dataset à l'autre. Cela rend le choix d'un modèle préentraîné et son adaptation plus difficiles. Nous avons donc choisi **HyperFast**, un modèle préentraîné sur de nombreuses tâches de classification issues notamment d'OpenML. HyperFast utilise une hypernetwork pour générer directement les poids d'un réseau de classification adapté au dataset cible à partir d'un sous-ensemble de données d'entraînement étiquetées, sans nécessiter de réentraîner l'hypernetwork.
 
 **Présentation du modèle**
