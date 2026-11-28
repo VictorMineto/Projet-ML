@@ -154,12 +154,11 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 | | Diabetes | SPAM |
 |---|---|---|
 | Hyperparamètres | C=1, L1, class_weight={0:1, 1:2} | C=100, L2, balanced |
-| Seuil optimisé (F2 / F0.5) | | |
-| Balanced Accuracy / Accuracy sur test | | |
-| Precision sur test | | |
-| Recall sur test | | |
-| F2 / F0.5 sur test | | |
-| Temps de calcul | | |
+| Seuil optimisé (F2 / F0.5) | 0.42 | 0.54 |
+| Balanced Accuracy / Accuracy sur test | 0.745 | 0.926 |
+| Precision sur test | 0.281 | 0.908 |
+| Recall sur test | 0.835 |  0.877 |
+| F2 / F0.5 sur test | 0.600 | 0.921 |
 
 ### 2. Linear Discriminant Analysis (LDA)
 
@@ -308,8 +307,6 @@ Nous souhaitions initialement appliquer le Transfer Learning aux données tabula
 | `nn_bias` | Ajustement des scores de classification à partir des plus proches voisins. | True, False |
 | `stratify_sampling` | Conservation des proportions des classes lors de l'échantillonnage interne. | True, False |
 
-L'échantillonnage stratifié conserve les proportions initiales des classes, mais ne permet pas à lui seul de corriger leur déséquilibre.
-
 L'augmentation de `n_ensemble` et de `batch_size` permet d'exploiter davantage d'informations issues des données d'entraînement, au prix d'un coût de calcul et d'une consommation mémoire plus importants.
 
 **Configurations et résultats**
@@ -317,15 +314,13 @@ L'augmentation de `n_ensemble` et de `batch_size` permet d'exploiter davantage d
 | | Diabetes | SPAM |
 |---|---|---|
 | Configuration initiale | n_ensemble=1, batch_size=1024, nn_bias=True, stratify_sampling=True | Même configuration |
-| Seuil exploratoire précédent | | |
-| Hyperparamètres finaux | | |
-| Seuil optimisé (F2 / F0.5) | | |
-| Balanced Accuracy / Accuracy sur test | | |
-| Precision sur test | | |
-| Recall sur test | | |
-| F2 / F0.5 sur test | | |
-| Temps de calcul | | |
-
+| Seuil exploratoire précédent | 0.05 | 0.98 |
+| Hyperparamètres finaux |  n_ensemble=1, batch_size=1024, nn_bias=False, stratify_sampling=True | n_ensemble=1, batch_size=2048, nn_bias=True, stratify_sampling=True |
+| Seuil optimisé (F2 / F0.5) | 0.4 | 0.97 |
+| Balanced Accuracy / Accuracy sur test | 0.725 | 0.897 |
+| Precision sur test | 0.260 |  0.908 |
+| Recall sur test | 0.836 | 0.824 |
+| F2 / F0.5 sur test |  0.579 | 0.890 |
 
 **Limite méthodologique : risque de data leakage**
 
@@ -339,30 +334,25 @@ Les résultats d'HyperFast sur SPAM sont ainsi considérés comme exploratoires 
 
 ### Comparaison finale des modèles
 
-Les résultats seront renseignés après la sélection définitive des hyperparamètres, l'optimisation des seuils et l'évaluation sur les jeux de test.
-
 Un DummyClassifier prédisant systématiquement la classe majoritaire peut servir de référence minimale. Pour Diabetes, cette stratégie permettrait d'atteindre environ 86 % d'Accuracy sans détecter aucun cas positif, ce qui illustre les limites de cette métrique sur des données déséquilibrées.
 
 #### Diabetes
 
-| Modèle | Balanced Accuracy | Precision | Recall | **F2** | Seuil | 
-|---|---|---|---|---|---|
-| DummyClassifier (baseline) | 0.50 | 0.00 | 0.00 | 0.00 | N/A |
-| Logistic Regression | | | | | | 
-| LDA | | | | | | 
-| KNN | | | | | |
-| Random Forest | | | | | | 
-| XGBoost | | | | | | 
-| HyperFast | | | | | | 
+| Métrique | DummyClassifier | Logistic Regression | LDA | KNN | Random Forest | XGBoost | HyperFast |
+|---|---|---|---|---|---|---|---|
+| **Balanced Accuracy** | 0.500 | 0.745 | — | — | — | — | 0.725 |
+| **Precision** | 0.000 | 0.281 | — | — | — | — | 0.260 |
+| Recall | 0.000 | 0.835 | — | — | — | — | 0.836 |
+| **F2-score** | 0.000 | 0.600 | — | — | — | — | 0.579 |
+| Seuil | N/A | 0.42 | — | — | — | — | 0.40 |
 
 #### SPAM
 
-| Modèle | Accuracy | Precision | Recall | **F0.5** | Seuil |
-|---|---|---|---|---|---|
-| DummyClassifier (baseline) | ≈ 0.61 | 0.00 | 0.00 | 0.00 | N/A |
-| Logistic Regression | | | | | | 
-| LDA | | | | | | 
-| KNN | | | | | | 
-| Random Forest | | | | | | 
-| XGBoost | | | | | | 
-| HyperFast (exploratoire)* | | | | | | 
+| Métrique | DummyClassifier | Logistic Regression | LDA | KNN | Random Forest | XGBoost | HyperFast |
+|---|---|---|---|---|---|---|---|
+| **Accuracy** | ≈ 0.610 | 0.926 | — | — | — | — | 0.897 |
+| Precision | 0.000 | 0.908 | — | — | — | — | 0.908 |
+| **Recall** | 0.000 | 0.877 | — | — | — | — | 0.824 |
+| **F0.5-score** | 0.000 | 0.921 | — | — | — | — | 0.890 |
+| Seuil | N/A | 0.54 | — | — | — | — | 0.97 |
+

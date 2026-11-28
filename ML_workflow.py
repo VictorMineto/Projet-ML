@@ -525,7 +525,8 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
 
 
 def evaluate_binary_model(model, X, y, threshold=0.5,
-                          cv=None, probabilities=None):
+                        cv=None, probabilities=None,
+                        verbose=True):
     """
     Évalue un modèle de classification binaire.
 
@@ -565,46 +566,43 @@ def evaluate_binary_model(model, X, y, threshold=0.5,
         "False Negatives": int(fn)
     }
 
-    # Affichage des métriques prioritaires
-    if cv is None:
-        print("\n--- Métriques choisies pour Diabetes ---")
-        selected_metrics = ["Balanced Accuracy", "Precision", "F2"]
-    else:
-        print("\n--- Métriques choisies pour SPAM ---")
-        selected_metrics = ["Accuracy", "Recall", "F0.5"]
+    if verbose:  
+        # Affichage des métriques prioritaires
+        if cv is None:
+            print("\n--- Métriques choisies pour Diabetes ---")
+            selected_metrics = ["Balanced Accuracy", "Precision", "F2"]
+        else:
+            print("\n--- Métriques choisies pour SPAM ---")
+            selected_metrics = ["Accuracy", "Recall", "F0.5"]
 
-    for name in selected_metrics:
-        print(f"{name}: {scores[name]:.3f}")
+        for name in selected_metrics:
+            print(f"{name}: {scores[name]:.3f}")
 
-    # Autres métriques, sans répétition
-    print("\n--- Autres métriques ---")
+        # Autres métriques, sans répétition
+        print("\n--- Autres métriques ---")
 
-    for name, value in scores.items():
-        if name not in selected_metrics:
-            if name in ["False Positives", "False Negatives"]:
-                print(f"{name}: {value}")
-            else:
-                print(f"{name}: {value:.3f}")
+        for name, value in scores.items():
+            if name not in selected_metrics:
+                if name in ["False Positives", "False Negatives"]:
+                    print(f"{name}: {value}")
+                else:
+                    print(f"{name}: {value:.3f}")
 
-    # Matrice de confusion graphique
-    fig, ax = plt.subplots(figsize=(5, 4))
+        # Matrice de confusion graphique
+        fig, ax = plt.subplots(figsize=(5, 4))
 
-    disp = ConfusionMatrixDisplay(
-        confusion_matrix=cm,
-        display_labels=["Classe 0", "Classe 1"]
-    )
+        disp = ConfusionMatrixDisplay(
+            confusion_matrix=cm,
+            display_labels=["Classe 0", "Classe 1"]
+        )
 
-    disp.plot(ax=ax, cmap="Blues", values_format="d", colorbar=False)
+        disp.plot(ax=ax, cmap="Blues", values_format="d", colorbar=False)
 
-    ax.set_title("Matrice de confusion")
-    plt.tight_layout()
-    plt.show()
+        ax.set_title("Matrice de confusion")
+        plt.tight_layout()
+        plt.show()
 
     return scores
-
-    # 7. PR-AUC (Average Precision)
-    pr_auc = average_precision_score(y_val, y_prob)
-    print(f"PR-AUC (Average Precision) : {pr_auc:.4f}")
 
 
 def evaluate_cross_validation(model, X, y, cv):
