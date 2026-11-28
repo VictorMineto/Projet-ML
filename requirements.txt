@@ -12,3 +12,4 @@ requests
 tensorflow
 scikeras
 hyperfast==1.0.6
+xgboost
