@@ -28,6 +28,14 @@ from sklearn.model_selection import cross_validate
 
 from pathlib import Path
 import requests
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Dense, Dropout, Input
+from sklearn.model_selection import StratifiedKFold, GridSearchCV
+from tensorflow.keras.optimizers import Adam
+from tensorflow.keras.metrics import Precision, Recall
+from tensorflow.keras.callbacks import EarlyStopping
+import matplotlib.pyplot as plt
+from scikeras.wrappers import KerasClassifier
 from hyperfast import HyperFastClassifier
 
 
@@ -518,7 +526,150 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
     model.fit(X_train, y_train)
 
     return model
+def create_model_rn(n, units_1, units_2, dropout_rate=0.2,learning_rate=1e-3):
+    """Construit et compile un réseau de neurones  pour classification binaire.
 
+    Architecture :
+        Entrée (n) -> Dense(units_1, relu) -> Dropout -> Dense(units_2, relu)
+        -> Dropout -> Sortie Dense(1, sigmoid).
+
+    Paramètres
+    ----------
+    n : int
+        Nombre de variables explicatives .
+    units_1 : int
+        Nombre de neurones de la première couche cachée.
+    units_2 : int
+        Nombre de neurones de la deuxième couche cachée.
+    dropout_rate : float
+        Proportion de neurones désactivés aléatoirement à chaque étape d'entraînement
+         (par défaut 0.2).
+    learning_rate : float
+        Taux d'apprentissage de l'optimiseur Adam (par défaut 1e-3).
+
+    Retourne
+    -------
+    keras.Model
+        Modèle Keras compilé avec la perte `binary_crossentropy`, l'optimiseur
+        `Adam` et les métriques `accuracy`, `precision` et `recall`.
+    """
+    model = Sequential([
+        Input(shape=(n,)),
+        Dense(units_1, activation='relu'),
+        Dropout(dropout_rate),
+        Dense(units_2, activation='relu'),
+        Dropout(dropout_rate),
+        Dense(1, activation='sigmoid')
+    ])
+    model.compile(
+        optimizer=Adam(learning_rate=learning_rate),
+        loss='binary_crossentropy',
+        metrics=['accuracy', Precision(name='precision'), Recall(name='recall')]
+    )
+    return model
+def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weight = None):
+    """Entraîne un modèle avec arrêt anticipé et affiche la courbe de perte (loss).
+    Paramètres
+    ----------
+    X_train : Features d'entraînement.
+    y_train : Cible binaire (0 ou 1) 
+    n : int Nombre de variables d'entrée 
+    units_1 : int
+        Nombre de neurones de la première couche cachée.
+    units_2 : int
+        Nombre de neurones de la deuxième couche cachée.
+    dropout_rate : float
+        Taux de dropout appliqué aux couches cachées.
+    class weight : Dictionnaire `{classe: poids}` attribuant un multiplicateur de pénalité
+        à chaque classe dans la fonction de perte
+    Retourne
+    -------
+    None
+        Affiche les métriques de la meilleure époque  et trace la
+        courbe de perte 
+    """
+    model = create_model_rn(n=n, units_1=units_1, units_2=units_2, dropout_rate=dropout_rate )
+    early_stop = EarlyStopping(
+        monitor='val_loss',
+        patience=5,
+        restore_best_weights=True
+    )
+
+    history = model.fit(
+        X_train, y_train,
+        validation_split=0.2,
+        epochs=100,
+        batch_size=16,
+        callbacks=[early_stop],
+        class_weight = class_weight,
+        verbose=1
+    )
+
+    best_epoch = int(history.history['val_loss'].index(min(history.history['val_loss']))) + 1
+    best_val_loss = min(history.history['val_loss'])
+    print(f"Meilleure époque : {best_epoch} | val_loss min : {best_val_loss:.4f}")
+
+    # Courbe de loss
+    plt.figure(figsize=(8, 4))
+    plt.plot(history.history['loss'], label='Train loss')
+    plt.plot(history.history['val_loss'], label='Validation loss')
+    plt.axvline(best_epoch - 1, color='red', linestyle='--', label=f'Meilleure époque ({best_epoch})')
+    plt.xlabel('Époques')
+    plt.ylabel('Binary Crossentropy')
+    plt.title('Évolution de la loss')
+    plt.legend()
+    plt.grid(True)
+    plt.show()
+def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None):
+    """Recherche les meilleurs hyperparamètres par validation croisée stratifiée.
+    Paramètres
+    ----------
+    n : int
+        Nombre de variables d'entrée du modèle.
+    nb_epoch : int
+        Nombre maximal d'époques .
+    X_np : variables explicatives.
+    y_np :Vecteur cible binaire (0 ou 1).
+    Dictionnaire `{classe: poids}` attribuant un multiplicateur de pénalité
+    à chaque classe dans la fonction de perte
+    Retourne
+    -------
+    None
+        Affiche le meilleur score F1 moyen en validation croisée, les meilleurs
+        hyperparamètres trouvés ainsi que le nombre d'époques exécutées et la
+        meilleure époque lors du réentraînement.
+    """
+    early_stop = EarlyStopping(
+        monitor="val_loss",
+        patience=10,
+        restore_best_weights=True,
+    )
+    clf = KerasClassifier(
+        model=create_model_rn,
+        model__n=n,
+        epochs=nb_epoch,              
+        callbacks=[early_stop],
+        validation_split=0.2,
+        class_weight=class_weight,   
+        verbose=0,
+    )
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    grid = GridSearchCV(
+        estimator=clf,
+        param_grid=param_grid,
+        cv=skf,
+        scoring="f1",
+        n_jobs=1,
+        refit=True,
+    )
+    grid_result = grid.fit(X_np, y_np)
+    hist = grid_result.best_estimator_.history_
+    epochs_ran = len(hist["loss"])
+    best_epoch = int(hist["val_loss"].index(min(hist["val_loss"]))) + 1
+
+    print("Meilleur score CV (F1) :", grid_result.best_score_)
+    print("Meilleurs hyperparamètres :", grid_result.best_params_)
+    print(f"Époques exécutées (refit) : {epochs_ran} | Meilleure époque (val_loss) : {best_epoch}")
 # ============================================================
 # 5. Évaluation des modèles
 # ============================================================
