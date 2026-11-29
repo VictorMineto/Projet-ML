@@ -127,6 +127,17 @@ Le découpage est stratifié afin de conserver des proportions de classes compar
 
 ### 1. Régression logistique
 
+<div align="center">
+  <img src="assets/logistic_regression.gif"
+       alt="Evolution of a logistic regression decision boundary"
+       width="300">
+
+  <p><em>Learning a linear decision boundary with logistic regression.</em></p>
+  <sub>
+    Animation: <a href="https://github.com/ryanholbrook/decision-boundaries-animations">Ryan Holbrook</a> - CC BY 4.0
+  </sub>
+</div>
+
 **Présentation du modèle**
 
 | Élément | Description |
@@ -162,6 +173,18 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 ### 2. Linear Discriminant Analysis (LDA)
 
+<div align="center">
+  <img src="assets/lda.gif"
+       alt="Linear Discriminant Analysis decision boundary"
+       width="300">
+
+  <p><em>Evolution of the LDA decision boundary as more training observations become available.</em></p>
+
+  <sub>
+    Animation: <a href="https://mathformachines.com/posts/discriminant-analysis/">Ryan Holbrook</a> - CC BY 4.0
+  </sub>
+</div>
+
 **Présentation du modèle**
 
 | Élément | Description |
@@ -193,6 +216,18 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 ### 3. K-Nearest Neighbors (KNN)
 
+<div align="center">
+  <img src="assets/knn.gif"
+       alt="KNN decision boundary"
+       width="300">
+
+  <p><em>Evolution of the KNN decision boundary as training observations are added.</em></p>
+
+  <sub>
+    Animation: <a href="https://github.com/ryanholbrook/decision-boundaries-animations">Ryan Holbrook</a> - CC BY 4.0
+  </sub>
+</div>
+
 **Présentation du modèle**
 
 | Élément | Description |
@@ -223,7 +258,17 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 ---
 
 ### 4. Random Forest
+<div align="center">
+  <img src="assets/random_forest.gif"
+       alt="Random Forest decision boundary"
+       width="300">
 
+  <p><em>Evolution of the Random Forest decision boundary as more training observations are added.</em></p>
+
+  <sub>
+    Animation: <a href="https://github.com/ryanholbrook/decision-boundaries-animations">Ryan Holbrook</a> - CC BY 4.0
+  </sub>
+</div>
 **Présentation du modèle**
 
 | Élément | Description |
@@ -255,6 +300,14 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 ### 5. XGBoost
 
+<div align="center">
+  <img src="assets/xgboost_mix.gif"
+       alt="XGBoost learning a nonlinear decision boundary"
+       width="300">
+  <p><em>Evolution of the decision boundary during gradient boosting</em></p>
+  <sub>Animation: Ryan Holbrook - CC BY 4.0</sub>
+</div>
+
 **Présentation du modèle**
 
 | Élément | Description |
@@ -284,7 +337,28 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 ---
 
-### HyperFast — Transfer Learning 
+### HyperFast — Transfer Learning
+
+<div align="center">
+  <a href="https://doi.org/10.1609/aaai.v38i10.28988">
+    <img src="assets/hyperfast_architecture.png"
+         alt="HyperFast architecture: hypernetwork generating task-specific classifier weights"
+         width="600">
+  </a>
+
+  <p>
+    <em>HyperFast architecture: a pretrained hypernetwork generates
+    the weights of a task-specific classifier.</em>
+  </p>
+
+  <sub>
+    Source: Bonet et al. (2024) -
+    <a href="https://doi.org/10.1609/aaai.v38i10.28988">
+      HyperFast: Instant Classification for Tabular Data (AAAI 2024)
+    </a>, Figure 1.
+  </sub>
+</div>
+
 Nous souhaitions initialement appliquer le Transfer Learning aux données tabulaires, comme cela se fait couramment en classification d'images. Cependant, contrairement aux images qui partagent des caractéristiques communes telles que les contours, les formes et les textures, les données tabulaires présentent des structures et des variables très différentes d'un dataset à l'autre. Cela rend le choix d'un modèle préentraîné et son adaptation plus difficiles. Nous avons donc choisi **HyperFast**, un modèle préentraîné sur de nombreuses tâches de classification issues notamment d'OpenML. HyperFast utilise une hypernetwork pour générer directement les poids d'un réseau de classification adapté au dataset cible à partir d'un sous-ensemble de données d'entraînement étiquetées, sans nécessiter de réentraîner l'hypernetwork.
 
 **Présentation du modèle**
