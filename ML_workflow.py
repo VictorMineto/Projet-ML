@@ -366,7 +366,76 @@ def optimize_threshold(y_true, probabilities,beta=1,start=0.05, stop=1, step=0.0
             best_f1 = score
             best_threshold = threshold
     return best_threshold
+def cross_validation_rn(
+    X_tr,
+    y_tr,
+    cv,
+    units_1=32,
+    units_2=16,
+    dropout_rate=0.1,
+    epochs=50,
+    batch_size=16,
+    validation_split=0.2,
+    verbose=0,
+):
+    """Calcule les probabilités  d'un réseau
+    de neurones binaire par validation croisée.
 
+    Parameters
+    ----------
+    X_tr : array-like  
+        Matrice des variables  d'entraînement.
+    y_tr : array-like 
+        Vecteur cible binaire (`0` ou `1`).
+    cv : cross-validation splitter
+        Objet de découpage scikit-learn 
+    
+    units_1 : int, default=32
+        Nombre d'unités de la première couche cachée passées à
+        `create_model_rn`.
+    units_2 : int, default=16
+        Nombre d'unités de la deuxième couche cachée passées à
+        `create_model_rn`.
+    dropout_rate : float, default=0.1
+        Taux de dropout passé à `create_model_rn`.
+    epochs : int, default=50
+        Nombre d'époques d'entraînement par fold.
+    batch_size : int, default=16
+        Taille des mini-batchs lors de l'entraînement.
+    validation_split : float, default=0.2
+        Proportion des données d'entraînement de chaque fold réservée à la
+        validation interne de Keras pendant 
+    verbose : int, default=0
+        on).
+
+    Returns
+    -------
+    proba_rn_cv : ndarray of shape (n_samples,)
+        Probabilités prédites hors-échantillon (out-of-fold) pour chaque
+        observation de `X_tr`.
+    """
+    X_arr = np.asarray(X_tr)
+    y_arr = np.asarray(y_tr).ravel()
+    proba_rn_cv = np.zeros(len(y_arr), dtype=float)
+
+    for train_idx, val_idx in cv.split(X_arr, y_arr):
+        fold_model = create_model_rn(
+            n=X_arr.shape[1],
+            units_1=units_1,
+            units_2=units_2,
+            dropout_rate=dropout_rate,
+        )
+        fold_model.fit(
+            X_arr[train_idx],
+            y_arr[train_idx].reshape(-1, 1),
+            validation_split=validation_split,
+            epochs=epochs,
+            batch_size=batch_size,
+            verbose=verbose,
+        )
+        proba_rn_cv[val_idx] = fold_model.predict(X_arr[val_idx], verbose=0).ravel()
+
+    return proba_rn_cv
 def logistic_regression(X_train, y_train, X_val=None, y_val=None,
                         cv=None, class_weight=None, verbose=True):
     """
