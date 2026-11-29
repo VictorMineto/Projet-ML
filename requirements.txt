@@ -13,3 +13,4 @@ tensorflow
 scikeras
 torch
 hyperfast==1.0.6
+shap
