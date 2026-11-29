@@ -177,7 +177,7 @@ def split_dataset(df, target, dataset_small_size=False):
 
     return X_train, X_val, X_test, y_train, y_val, y_test, cv
 
-def preprocess_data(X_train, X_val=None, X_test=None):
+def preprocess_data(X_train, X_val=None, X_test=None, verbose=True):
     """
     Standardise les variables non binaires.
 
@@ -211,8 +211,8 @@ def preprocess_data(X_train, X_val=None, X_test=None):
     X_test_processed = (
         preprocessor.transform(X_test) if X_test is not None else None
     )
-
-    print("Variables standardisées :", cols_to_scale)
+    if verbose:
+        print("Variables standardisées :", cols_to_scale)
 
     return X_train_processed, X_val_processed, X_test_processed
 
@@ -364,7 +364,7 @@ def optimize_threshold(y_true, probabilities,beta=1,start=0.05, stop=1, step=0.0
     return best_threshold
 
 def logistic_regression(X_train, y_train, X_val=None, y_val=None,
-                        cv=None, class_weight=None):
+                        cv=None, class_weight=None, verbose=True):
     """
     Entraîne une régression logistique en optimisant ses hyperparamètres
     et son seuil de classification.
@@ -479,10 +479,81 @@ def logistic_regression(X_train, y_train, X_val=None, y_val=None,
         y_true,
         threshold=best_threshold,
         cv=cv,
-        probabilities=probabilities
+        probabilities=probabilities,
+        verbose=verbose,
     )
 
     return model, best_threshold, scores
+
+def engineer_diabetes_features(X):
+    X = X.copy()
+
+    # BMI : effets non linéaires et interactions
+    X["BMI_squared"] = X["BMI"] ** 2
+    X["BMI_x_Age"] = X["BMI"] * X["Age"]
+    X["BMI_x_HighBP"] = X["BMI"] * X["HighBP"]
+    X["BMI_x_HighChol"] = X["BMI"] * X["HighChol"]
+    X["BMI_x_Inactivity"] = X["BMI"] * (1 - X["PhysActivity"])
+    X["BMI_x_DiffWalk"] = X["BMI"] * X["DiffWalk"]
+    X["Overweight"] = (X["BMI"] >= 25).astype(int)
+    X["Obesity"] = (X["BMI"] >= 30).astype(int)
+    X["SevereObesity"] = (X["BMI"] >= 35).astype(int)
+
+    # Facteurs cardiovasculaires
+    X["HighBP_HighChol"] = X["HighBP"] * X["HighChol"]
+    X["CardiometabolicRisk"] = (
+        X["HighBP"]
+        + X["HighChol"]
+        + X["HeartDiseaseorAttack"]
+    )
+    X["HighBP_x_Age"] = X["HighBP"] * X["Age"]
+    X["HighChol_x_Age"] = X["HighChol"] * X["Age"]
+    X["HeartDisease_x_Age"] = (
+        X["HeartDiseaseorAttack"] * X["Age"]
+    )
+    X["HighBP_x_HeartDisease"] = (
+        X["HighBP"] * X["HeartDiseaseorAttack"]
+    )
+    X["Stroke_x_HighBP"] = X["Stroke"] * X["HighBP"]
+    
+    # Etat de santé général
+    X["PoorHealthDaysTotal"] = (
+        X["MentHlth"] + X["PhysHlth"]
+    )
+    X["PoorHealthDaysMax"] = X[
+        ["MentHlth", "PhysHlth"]
+    ].max(axis=1)
+    X["GenHlth_x_PhysHlth"] = (
+        X["GenHlth"] * X["PhysHlth"]
+    )
+    X["GenHlth_x_MentHlth"] = (
+        X["GenHlth"] * X["MentHlth"]
+    )
+    X["Age_x_GenHlth"] = X["Age"] * X["GenHlth"]
+    X["Age_x_DiffWalk"] = X["Age"] * X["DiffWalk"]
+
+    
+    # Mode de vie et facteurs de risque cumulés
+    X["LifestyleRiskCount"] = (
+        X["Smoker"]
+        + (1 - X["PhysActivity"])
+        + (1 - X["Fruits"])
+        + (1 - X["Veggies"])
+        + X["HvyAlcoholConsump"]
+    )
+    X["Smoker_x_Inactivity"] = (
+        X["Smoker"] * (1 - X["PhysActivity"])
+    )
+    X["HealthBurdenCount"] = (
+        X["HighBP"]
+        + X["HighChol"]
+        + X["HeartDiseaseorAttack"]
+        + X["Stroke"]
+        + X["DiffWalk"]
+    )
+
+    return X
+
 
 def hyperfast_classifier(X_train, y_train, cat_features=None,
                          n_ensemble=1, batch_size=1024,
