@@ -638,6 +638,7 @@ def create_model_rn(n, units_1, units_2, dropout_rate=0.2,learning_rate=1e-3):
         metrics=['accuracy', Precision(name='precision'), Recall(name='recall')]
     )
     return model
+
 def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weight = None):
     """Entraîne un modèle avec arrêt anticipé et affiche la courbe de perte (loss).
     Paramètres
@@ -691,6 +692,7 @@ def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weig
     plt.legend()
     plt.grid(True)
     plt.show()
+
 def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None):
     """Recherche les meilleurs hyperparamètres par validation croisée stratifiée.
     Paramètres

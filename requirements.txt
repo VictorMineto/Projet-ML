@@ -11,5 +11,5 @@ imbalanced-learn
 requests
 tensorflow
 scikeras
+torch
 hyperfast==1.0.6
-xgboost
