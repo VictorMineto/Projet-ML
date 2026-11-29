@@ -130,7 +130,7 @@ Le découpage est stratifié afin de conserver des proportions de classes compar
 <div align="center">
   <img src="assets/logistic_regression.gif"
        alt="Evolution of a logistic regression decision boundary"
-       width="480">
+       width="300">
 
   <p><em>Learning a linear decision boundary with logistic regression.</em></p>
   <sub>
@@ -176,7 +176,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 <div align="center">
   <img src="assets/lda.gif"
        alt="Linear Discriminant Analysis decision boundary"
-       width="480">
+       width="300">
 
   <p><em>Evolution of the LDA decision boundary as more training observations become available.</em></p>
 
@@ -219,7 +219,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 <div align="center">
   <img src="assets/knn.gif"
        alt="KNN decision boundary"
-       width="480">
+       width="300">
 
   <p><em>Evolution of the KNN decision boundary as training observations are added.</em></p>
 
@@ -261,7 +261,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 <div align="center">
   <img src="assets/random_forest.gif"
        alt="Random Forest decision boundary"
-       width="480">
+       width="300">
 
   <p><em>Evolution of the Random Forest decision boundary as more training observations are added.</em></p>
 
@@ -303,7 +303,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 <div align="center">
   <img src="assets/xgboost_mix.gif"
        alt="XGBoost learning a nonlinear decision boundary"
-       width="480">
+       width="300">
   <p><em>Evolution of the decision boundary during gradient boosting</em></p>
   <sub>Animation: Ryan Holbrook - CC BY 4.0</sub>
 </div>
@@ -343,7 +343,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
   <a href="https://doi.org/10.1609/aaai.v38i10.28988">
     <img src="assets/hyperfast_architecture.png"
          alt="HyperFast architecture: hypernetwork generating task-specific classifier weights"
-         width="760">
+         width="600">
   </a>
 
   <p>
@@ -352,7 +352,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
   </p>
 
   <sub>
-    Source: Bonet et al. (2024) —
+    Source: Bonet et al. (2024) -
     <a href="https://doi.org/10.1609/aaai.v38i10.28988">
       HyperFast: Instant Classification for Tabular Data (AAAI 2024)
     </a>, Figure 1.
