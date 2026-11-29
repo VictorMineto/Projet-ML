@@ -36,7 +36,7 @@ from tensorflow.keras.metrics import Precision, Recall ,FBetaScore
 from tensorflow.keras.callbacks import EarlyStopping
 import matplotlib.pyplot as plt
 from scikeras.wrappers import KerasClassifier
-#from hyperfast import HyperFastClassifier
+from hyperfast import HyperFastClassifier
 from sklearn.metrics import fbeta_score, make_scorer
 import pandas as pd
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
