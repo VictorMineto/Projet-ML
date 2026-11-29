@@ -127,6 +127,17 @@ Le découpage est stratifié afin de conserver des proportions de classes compar
 
 ### 1. Régression logistique
 
+<div align="center">
+  <img src="assets/logistic_regression.gif"
+       alt="Evolution of a logistic regression decision boundary"
+       width="480">
+
+  <p><em>Learning a linear decision boundary with logistic regression.</em></p>
+  <sub>
+    Animation: <a href="https://github.com/ryanholbrook/decision-boundaries-animations">Ryan Holbrook</a> — CC BY 4.0
+  </sub>
+</div>
+
 **Présentation du modèle**
 
 | Élément | Description |
@@ -254,6 +265,14 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 ---
 
 ### 5. XGBoost
+
+<div align="center">
+  <img src="assets/xgboost_mix.gif"
+       alt="XGBoost learning a nonlinear decision boundary"
+       width="480">
+  <p><em>Evolution of the decision boundary during gradient boosting</em></p>
+  <sub>Animation: Ryan Holbrook — CC BY 4.0</sub>
+</div>
 
 **Présentation du modèle**
 
