@@ -198,6 +198,8 @@ On applique le modèle et le seuil retenus au jeu de test, qui conserve sa répa
 | Optimisation du seuil | Prédictions sur validation | Prédictions hors fold (OOF) |
 
 
+![Quatre familles de modèles. Modèles linéaires et à marge avec la régression logistique, le LDA et le SVM. Plus proches voisins avec KNN. Ensembles d’arbres avec Random Forest et XGBoost. Approches neuronales avec le réseau de neurones et HyperFast.](assets/familles_modeles.png)
+
 **Justification de la méthodologie**
 - Le F2-score accorde davantage d'importance au Recall, tandis que le F0.5-score favorise la Precision.
 - La Balanced Accuracy est privilégiée pour Diabetes en raison du déséquilibre important entre les classes.
@@ -242,12 +244,14 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Hyperparamètres | C=1, L1, class_weight={0:1, 1:2} | C=100, L2, balanced |
+| Configuration initiale |  |  |
+| Seuil exploratoire précédent |  |  |
+| Hyperparamètres finaux | `solver=saga`, `class_weight="balanced"` | `solver=liblinear`, `class_weight=None` |
 | Seuil optimisé (F2 / F0.5) | 0.42 | 0.54 |
-| Balanced Accuracy / Accuracy sur test | 0.745 | 0.926 |
-| Precision sur test | 0.281 | 0.908 |
-| Recall sur test | 0.835 |  0.877 |
-| F2 / F0.5 sur test | 0.600 | 0.921 |
+| Balanced Accuracy / Accuracy sur test | 0.745 | 0.919 |
+| Precision sur test | 0.282 | 0.908 |
+| Recall sur test | 0.835 | 0.887 |
+| F2 / F0.5 sur test | 0.600 | 0.904 |
 
 ### 2. Linear Discriminant Analysis (LDA)
 
@@ -267,32 +271,76 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 | Élément | Description |
 |---|---|
-| **Principe** | |
-| **Motivation du choix** | |
-| **Spécifications** | |
-| **Gestion du déséquilibre** | |
-| **Avantages** | |
-| **Inconvénients** | |
+| **Principe** | Le LDA estime une moyenne par classe et une matrice de covariance commune. Il en déduit une frontière de décision linéaire. |
+| **Motivation du choix** | Comparer à la régression logistique une autre méthode linéaire, fondée sur la distribution des variables dans chaque classe. |
+| **Spécifications** | Les essais utilisent des variables standardisées et comparent plusieurs solveurs et niveaux de régularisation de la covariance. |
+| **Gestion du déséquilibre** | Les probabilités a priori sont testées sur Diabetes. Pour SPAM, elles sont estimées à partir du train. Le seuil de décision est ensuite ajusté. |
+| **Avantages** | Modèle rapide et relativement simple à interpréter. La régularisation aide lorsque des variables sont corrélées. |
+| **Inconvénients** | La frontière reste linéaire. Les hypothèses de covariance commune et de distribution gaussienne par classe peuvent être peu adaptées à certaines variables. |
 
 **Hyperparamètres**
 
-| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+| Hyperparamètre | Sur quoi il agit | Valeurs testées |
 |---|---|---|
-| | | |
-| | | |
-| | | |
+| `solver` | Méthode de calcul des discriminants. | `svd`, `lsqr`, `eigen` |
+| `shrinkage` | Régularisation de la covariance. | `None`, `auto`, 0,05, 0,1, 0,3, 0,5, 0,7, 0,9 avec `lsqr` ou `eigen`. |
+| `tol` | Tolérance du solveur `svd` pour estimer le rang. | 10⁻⁶, 10⁻⁴, 10⁻². La grille propose aussi ces valeurs pour les autres solveurs, où elles ne changent pas l’ajustement. |
+| `priors` | Probabilités a priori des classes 0 et 1. | Diabetes compare `None` et des probabilités positives de 0,13, 0,20, 0,25 et 0,30. SPAM utilise `None`. |
 
 **Configurations et résultats**
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Hyperparamètres retenus | | |
-| Seuil retenu | | |
-| Résultats finaux sur test | | |
+| Configuration initiale | LDA avec paramètres par défaut | `StandardScaler` et LDA avec paramètres par défaut |
+| Seuil exploratoire précédent |  |  |
+| Hyperparamètres finaux | `solver=lsqr`, `shrinkage=0.7`, `priors=[0.70, 0.30]` | `solver=lsqr`, `shrinkage=0.7`, `priors=None` |
+| Seuil optimisé (F2 / F0.5) |  |  |
+| Balanced Accuracy / Accuracy sur test |  |  |
+| Precision sur test |  |  |
+| Recall sur test |  |  |
+| F2 / F0.5 sur test |  |  |
 
----
+Le seuil Diabetes de 0,20 a été obtenu après un réentraînement qui incluait la validation, et la cellule test fixe 0,30. Le seuil et les résultats sont donc à recalculer. Pour SPAM, le F0.5 enregistré de 0,897 provient des prédictions hors pli.
 
-### 3. K-Nearest Neighbors (KNN)
+### 3. Support Vector Machine (SVM)
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | Le SVM apprend une frontière de décision en maximisant la marge entre les classes, avec une pénalité pour les observations mal séparées. |
+| **Motivation du choix** | Comparer une autre frontière linéaire sur Diabetes et mesurer l’intérêt d’une frontière non linéaire sur Spambase. |
+| **Spécifications** | Les pipelines optimisés standardisent les variables. Diabetes utilise `LinearSVC` pour limiter le coût sur un grand jeu de données. SPAM compare les noyaux linéaire et RBF avec `SVC`. |
+| **Gestion du déséquilibre** | Diabetes teste plusieurs pondérations de classes. Le seuil est ajusté dans les deux notebooks à partir de la marge renvoyée par `decision_function`. |
+| **Avantages** | Le noyau RBF permet de modéliser des frontières non linéaires. Le modèle linéaire est adapté au volume de Diabetes. |
+| **Inconvénients** | Sensible à l’échelle des variables. L’entraînement avec un noyau RBF devient coûteux lorsque le nombre d’observations augmente. |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs testées |
+|---|---|---|
+| `C` | Pénalité des violations de la marge. | Diabetes : 0,0001 à 100 par puissances de dix. SPAM : 0,01, 0,1, 1, 10, 100. |
+| `kernel` | Forme de la frontière de décision. | SPAM : `linear`, `rbf`. Diabetes fixe un modèle linéaire. |
+| `gamma` | Portée de l’influence des observations avec le noyau RBF. | SPAM : `scale`, 0,0001, 0,001, 0,01, 0,1, 1. |
+| `class_weight` | Pondération des erreurs de chaque classe. | Diabetes : `None`, `balanced` ou un poids positif de 2, 3, 4 ou 5 pour un poids négatif de 1. |
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Configuration initiale | `LinearSVC(C=1.0, class_weight="balanced")` | `SVC(kernel="rbf", C=1.0, gamma="scale")` |
+| Seuil exploratoire précédent | 0 (marge par défaut) | 0 (marge par défaut) |
+| Hyperparamètres finaux | `C=0.0001`, `class_weight={0: 1, 1: 3}` | `kernel=rbf`, `C=10`, `gamma=0.01` |
+| Seuil optimisé (F2 / F0.5) | −0.3252 | 0.3674 |
+| Balanced Accuracy / Accuracy sur test | 0.746 |  |
+| Precision sur test | 0.292 |  |
+| Recall sur test | 0.811 |  |
+| F2 / F0.5 sur test | 0.598 |  |
+
+La recherche sélectionne les hyperparamètres par Average Precision, en validation croisée à trois plis pour Diabetes et à cinq plis pour SPAM. Les seuils du SVM s’appliquent à la marge de décision. Le F0.5 enregistré de 0,930 pour SPAM provient des prédictions hors pli.
+
+
+### 4. K-Nearest Neighbors (KNN)
 
 <div align="center">
   <img src="assets/knn.gif"
@@ -310,32 +358,38 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 | Élément | Description |
 |---|---|
-| **Principe** | |
-| **Motivation du choix** | |
-| **Spécifications** | |
-| **Gestion du déséquilibre** | |
-| **Avantages** | |
-| **Inconvénients** | |
+| **Principe** | Le KNN classe une observation selon le vote de ses voisins les plus proches dans le jeu d’entraînement. |
+| **Motivation du choix** | Évaluer si des observations proches dans l’espace des variables partagent la même classe. |
+| **Spécifications** | `StandardScaler` et `KNeighborsClassifier` sont réunis dans un pipeline. Le scaler est ajusté sur les données d’entraînement du découpage utilisé. |
+| **Gestion du déséquilibre** | Le seuil est optimisé sur la proportion de votes pour la classe positive. Le poids par distance favorise les voisins proches. |
+| **Avantages** | Modèle simple, sans hypothèse de frontière linéaire. |
+| **Inconvénients** | Prédictions coûteuses sur un grand train et sensibles à l’échelle des variables et au choix de la distance. |
 
 **Hyperparamètres**
 
-| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+| Hyperparamètre | Sur quoi il agit | Valeurs testées |
 |---|---|---|
-| | | |
-| | | |
-| | | |
+| `n_neighbors` | Nombre de voisins qui participent au vote. | Diabetes : 5, 11, 21, 31. SPAM : 3, 5, 7, 9, 11, 15, 21. |
+| `weights` | Poids de chaque voisin dans le vote. | `uniform`, `distance` |
+| `metric` | Distance utilisée pour trouver les voisins. | `euclidean`, `manhattan` |
 
 **Configurations et résultats**
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Hyperparamètres retenus | | |
-| Seuil retenu | | |
-| Résultats finaux sur test | | |
+| Configuration initiale | `n_neighbors=5`, `weights=uniform`, `metric=euclidean` | `n_neighbors=5`, `weights=uniform`, `metric=euclidean` |
+| Seuil exploratoire précédent | 0.50 |  |
+| Hyperparamètres finaux |  |  |
+| Seuil optimisé (F2 / F0.5) |  |  |
+| Balanced Accuracy / Accuracy sur test |  |  |
+| Precision sur test |  |  |
+| Recall sur test |  |  |
+| F2 / F0.5 sur test |  |  |
 
----
+Les recherches utilisent l’Average Precision, sur la validation dédiée pour Diabetes et en validation croisée pour SPAM.
 
-### 4. Random Forest
+
+### 5. Random Forest
 <div align="center">
   <img src="assets/random_forest.gif"
        alt="Random Forest decision boundary"
@@ -351,32 +405,38 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 | Élément | Description |
 |---|---|
-| **Principe** | |
-| **Motivation du choix** | |
-| **Spécifications** | |
-| **Gestion du déséquilibre** | |
-| **Avantages** | |
-| **Inconvénients** | |
+| **Principe** | La forêt ajuste plusieurs arbres sur des échantillons du train et examine un sous-ensemble aléatoire de variables à chaque séparation. Elle moyenne les probabilités prédites par les arbres. |
+| **Motivation du choix** | Modéliser des interactions entre variables et comparer un ensemble d’arbres à XGBoost. |
+| **Spécifications** | `RandomForestClassifier` utilise les variables brutes. |
+| **Gestion du déséquilibre** | Diabetes compare `class_weight=None` et `balanced`. Les deux notebooks optimisent le seuil de décision. |
+| **Avantages** | Frontières non linéaires et interactions possibles sans standardisation. |
+| **Inconvénients** | Entraînement et stockage plus coûteux lorsque les arbres sont nombreux ou profonds. |
 
 **Hyperparamètres**
 
-| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+| Hyperparamètre | Sur quoi il agit | Valeurs testées |
 |---|---|---|
-| | | |
-| | | |
-| | | |
+| `n_estimators` | Nombre d’arbres. | Diabetes : 100, 200. SPAM : 100, 200, 400. |
+| `max_depth` | Profondeur maximale de chaque arbre. | 10, 20, sans limite |
+| `min_samples_leaf` | Nombre minimal d’observations dans une feuille. | Diabetes : 1, 5. SPAM : 1, 2, 4. |
+| `class_weight` | Pondération des classes pendant l’entraînement. | Diabetes : `None`, `balanced`. Valeur par défaut sur SPAM. |
+| `max_features` | Nombre de variables candidates à chaque séparation. | Valeur par défaut sur Diabetes. SPAM : `sqrt`, `log2`. |
 
 **Configurations et résultats**
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Hyperparamètres retenus | | |
-| Seuil retenu | | |
-| Résultats finaux sur test | | |
+| Configuration initiale | `n_estimators=100`, `max_depth=None` | `n_estimators=100`, `max_depth=None` |
+| Seuil exploratoire précédent | 0.50 |  |
+| Hyperparamètres finaux | `n_estimators=100`, `max_depth=10`, `min_samples_leaf=1`, `class_weight=None` |  |
+| Seuil optimisé (F2 / F0.5) | 0.11 |  |
+| Balanced Accuracy / Accuracy sur test | 0.741 |  |
+| Precision sur test | 0.268 |  |
+| Recall sur test | 0.866 |  |
+| F2 / F0.5 sur test | 0.599 |  |
 
----
 
-### 5. XGBoost
+### 6. XGBoost
 
 <div align="center">
   <img src="assets/xgboost_mix.gif"
@@ -390,32 +450,78 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 | Élément | Description |
 |---|---|
-| **Principe** | |
-| **Motivation du choix** | |
-| **Spécifications** | |
-| **Gestion du déséquilibre** | |
-| **Avantages** | |
-| **Inconvénients** | |
+| **Principe** | XGBoost ajoute des arbres successivement pour réduire la fonction de perte du modèle courant. |
+| **Motivation du choix** | Évaluer si le boosting capte des interactions utiles entre les variables et améliore la classification. |
+| **Spécifications** | `XGBClassifier` utilise un objectif binaire logistique. Les variables sont utilisées sans standardisation. |
+| **Gestion du déséquilibre** | Diabetes teste `scale_pos_weight` et choisit un seuil au F2. Pour SPAM, le seuil est ajusté au F0.5 sur les prédictions hors pli. |
+| **Avantages** | Modélise les relations non linéaires et permet de régulariser les arbres et leur contribution. |
+| **Inconvénients** | Plusieurs réglages influencent le résultat. Le coût augmente avec le nombre d’arbres et de configurations testées. |
 
 **Hyperparamètres**
 
-| Hyperparamètre | Sur quoi il agit | Valeurs testées / utilisées |
+| Hyperparamètre | Sur quoi il agit | Valeurs testées |
 |---|---|---|
-| | | |
-| | | |
-| | | |
+| `n_estimators` | Nombre d’arbres ajoutés successivement. | Diabetes : 100, 150, 250, 400, 600, 800. SPAM : 100, 200, 400, 600. |
+| `max_depth` | Profondeur maximale des arbres. | Diabetes : 2 à 6. SPAM : 3 à 7. |
+| `learning_rate` | Contribution de chaque nouvel arbre. | Diabetes : 0,01, 0,02, 0,03, 0,05, 0,07, 0,1, 0,15, 0,2. SPAM : 0,02, 0,03, 0,05, 0,1, 0,15. |
+| `scale_pos_weight` | Poids de la classe positive. | Diabetes : 1 à 5 et le rapport négatifs/positifs du train. |
+| `min_child_weight`, `reg_lambda` | Contraintes sur les feuilles et régularisation L2. | Diabetes : 1, 2, 3, 5 et 0,5, 1, 3 respectivement. |
+| `subsample`, `colsample_bytree` | Fractions d’observations et de variables échantillonnées par arbre. | Diabetes : 0,8 ou 1 pour chaque paramètre. |
 
 **Configurations et résultats**
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Hyperparamètres retenus | | |
-| Seuil retenu | | |
-| Résultats finaux sur test | | |
+| Configuration initiale | `n_estimators=100`, `max_depth=3`, `learning_rate=0.1` | `n_estimators=100`, `max_depth=3`, `learning_rate=0.1` |
+| Seuil exploratoire précédent | 0.50 |  |
+| Hyperparamètres finaux | `n_estimators=800`, `max_depth=2`, `learning_rate=0.07`, `scale_pos_weight=2`, `min_child_weight=2`, `reg_lambda=1`, `subsample=1`, `colsample_bytree=1` | `n_estimators=400`, `max_depth=6`, `learning_rate=0.03` |
+| Seuil optimisé (F2 / F0.5) | 0.2039 |  |
+| Balanced Accuracy / Accuracy sur test | 0.750 |  |
+| Precision sur test | 0.287 |  |
+| Recall sur test | 0.838 |  |
+| F2 / F0.5 sur test | 0.605 |  |
 
----
+Diabetes compare 200 configurations au meilleur F2 sur la validation et atteint 0,6064. SPAM sélectionne ses hyperparamètres par Average Precision sur une grille de 100 configurations. Son F0.5 hors pli est de 0,949.
 
-### HyperFast — Transfer Learning
+
+### 7. Réseau de neurones
+
+**Présentation du modèle**
+
+| Élément | Description |
+|---|---|
+| **Principe** | Réseau dense à deux couches cachées ReLU et une sortie sigmoïde pour la classification binaire. |
+| **Motivation du choix** | Tester si un modèle entraîné de bout en bout capte des interactions utiles entre les variables. |
+| **Spécifications** | Le réseau Keras utilise Adam, la perte d’entropie croisée binaire et du dropout après chaque couche cachée. Diabetes utilise les variables prétraitées. SPAM utilise les variables brutes. |
+| **Gestion du déséquilibre** | Diabetes pondère la perte selon les effectifs de chaque classe. Le seuil est ensuite réglé au F2 pour Diabetes et au F0.5 pour SPAM. |
+| **Avantages** | Peut représenter des relations non linéaires entre les variables. |
+| **Inconvénients** | Sensible aux réglages d’entraînement et moins directement interprétable qu’un modèle linéaire. |
+
+**Hyperparamètres**
+
+| Hyperparamètre | Sur quoi il agit | Valeurs testées ou utilisées |
+|---|---|---|
+| `units_1`, `units_2` | Nombre de neurones des deux couches cachées. | Diabetes : 32 ou 64, puis 16 ou 32. SPAM : 16, 32 ou 64, puis 8, 16 ou 32. |
+| `dropout_rate` | Fraction d’activations désactivée pendant l’entraînement. | SPAM compare 0,1 et 0,2. Les modèles entraînés pour le réglage du seuil utilisent 0,1. |
+| `batch_size` | Nombre d’observations par mise à jour des poids. | SPAM compare 16, 32 et 64. L’entraînement Diabetes affiché utilise 256. |
+| `epochs` | Nombre maximal de passages sur les données d’entraînement. | Les entraînements affichés utilisent 11 époques pour Diabetes et 50 pour SPAM. |
+
+**Configurations et résultats**
+
+| | Diabetes | SPAM |
+|---|---|---|
+| Configuration initiale | 64 puis 32 neurones, `dropout_rate=0.2` | 64 puis 32 neurones, `dropout_rate=0.2` |
+| Seuil exploratoire précédent |  |  |
+| Hyperparamètres finaux | 32 puis 16 neurones, `dropout_rate=0.1`, 11 époques, `batch_size=256` | 32 puis 16 neurones, `dropout_rate=0.1`, 50 époques, `batch_size=16` |
+| Seuil optimisé (F2 / F0.5) | 0.45 | 0.71 |
+| Balanced Accuracy / Accuracy sur test |  |  |
+| Precision sur test |  |  |
+| Recall sur test |  |  |
+| F2 / F0.5 sur test |  |  |
+
+Les hyperparamètres indiqués sont ceux des modèles utilisés pour régler les seuils. Le F2 de 0,603 est mesuré sur la validation Diabetes. Le F0.5 de 0,924 est mesuré sur les prédictions hors pli SPAM, avec un dropout de 0,1. La recherche d’hyperparamètres SPAM avait retenu 0,2.
+
+### 8. HyperFast — Transfer Learning
 
 <div align="center">
   <a href="https://doi.org/10.1609/aaai.v38i10.28988">
@@ -507,4 +613,3 @@ Un DummyClassifier prédisant systématiquement la classe majoritaire peut servi
 | **Recall** | 0.000 | 0.877 | — | — | — | — | 0.824 |
 | **F0.5-score** | 0.000 | 0.921 | — | — | — | — | 0.890 |
 | Seuil | N/A | 0.54 | — | — | — | — | 0.97 |
-
