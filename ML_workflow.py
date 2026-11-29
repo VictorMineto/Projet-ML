@@ -32,13 +32,17 @@ from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Dense, Dropout, Input
 from sklearn.model_selection import StratifiedKFold, GridSearchCV
 from tensorflow.keras.optimizers import Adam
-from tensorflow.keras.metrics import Precision, Recall
+from tensorflow.keras.metrics import Precision, Recall ,FBetaScore
 from tensorflow.keras.callbacks import EarlyStopping
 import matplotlib.pyplot as plt
 from scikeras.wrappers import KerasClassifier
-from hyperfast import HyperFastClassifier
-
-
+#from hyperfast import HyperFastClassifier
+from sklearn.metrics import fbeta_score, make_scorer
+import pandas as pd
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.model_selection import GridSearchCV
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 # ============================================================
 # 1. Chargement et nettoyage des données
@@ -635,7 +639,14 @@ def create_model_rn(n, units_1, units_2, dropout_rate=0.2,learning_rate=1e-3):
     model.compile(
         optimizer=Adam(learning_rate=learning_rate),
         loss='binary_crossentropy',
-        metrics=['accuracy', Precision(name='precision'), Recall(name='recall')]
+       metrics=[
+            "accuracy",
+            Precision(name="precision"),
+            Recall(name="recall"),
+            FBetaScore(beta=0.5, threshold=0.5, name="f0.5"),
+            FBetaScore(beta=1.0, threshold=0.5, name="f1"),
+            FBetaScore(beta=2.0, threshold=0.5, name="f2"),
+        ],
     )
     return model
 
@@ -662,8 +673,8 @@ def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weig
     """
     model = create_model_rn(n=n, units_1=units_1, units_2=units_2, dropout_rate=dropout_rate )
     early_stop = EarlyStopping(
-        monitor='val_loss',
-        patience=5,
+        monitor= "val_loss",
+        patience=10,
         restore_best_weights=True
     )
 
@@ -693,7 +704,7 @@ def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weig
     plt.grid(True)
     plt.show()
 
-def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None):
+def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None ,metric="f1"):
     """Recherche les meilleurs hyperparamètres par validation croisée stratifiée.
     Paramètres
     ----------
@@ -712,6 +723,15 @@ def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None)
         hyperparamètres trouvés ainsi que le nombre d'époques exécutées et la
         meilleure époque lors du réentraînement.
     """
+    scorers = {
+        "f1": "f1",
+        "f0.5": make_scorer(fbeta_score, beta=0.5),
+        "f2": make_scorer(fbeta_score, beta=2.0),
+    }
+    if metric not in scorers:
+        raise ValueError(
+            f"Métrique inconnue : {metric}. Choisir parmi {list(scorers.keys())}"
+        )
     early_stop = EarlyStopping(
         monitor="val_loss",
         patience=10,
@@ -731,7 +751,7 @@ def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None)
         estimator=clf,
         param_grid=param_grid,
         cv=skf,
-        scoring="f1",
+        scoring=scorers[metric],
         n_jobs=1,
         refit=True,
     )
@@ -740,9 +760,78 @@ def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None)
     epochs_ran = len(hist["loss"])
     best_epoch = int(hist["val_loss"].index(min(hist["val_loss"]))) + 1
 
-    print("Meilleur score CV (F1) :", grid_result.best_score_)
+    print(f"Meilleur score CV F({metric}) :", grid_result.best_score_)
     print("Meilleurs hyperparamètres :", grid_result.best_params_)
     print(f"Époques exécutées (refit) : {epochs_ran} | Meilleure époque (val_loss) : {best_epoch}")
+def hyp_lda_pipeline(
+    X,
+    y,
+    cv,
+    param_grid=None,
+    scoring="f1",
+    use_scaler=True,
+    verbose=True,
+):
+    """Recherche les meilleurs hyperparamètres d'un pipeline LDA via ,
+    puis entraîne le modèle final sur `(X, y)`.
+    """
+    if param_grid is None:
+        param_grid = [
+            {
+                "lda__solver": ["svd"],
+                "lda__shrinkage": [None],
+                "lda__tol": [1e-6, 1e-4, 1e-2],
+                "lda__priors": [None, [0.87, 0.13], [0.80, 0.20], [0.75, 0.25], [0.70, 0.30]],
+            },
+            {
+                "lda__solver": ["lsqr", "eigen"],
+                "lda__shrinkage": [None, "auto", 0.05, 0.1, 0.3, 0.5, 0.7, 0.9],
+                "lda__tol": [1e-6, 1e-4, 1e-2],
+                "lda__priors": [None, [0.87, 0.13], [0.80, 0.20], [0.75, 0.25], [0.70, 0.30]],
+            },
+        ]
+    if isinstance(scoring, str):
+        key = scoring.lower().replace("_", "")
+        if key in {"f1", "f1.0"}:
+            metric = make_scorer(f1_score, zero_division=0)
+        elif key in {"f0.5", "f05"}:
+            metric = make_scorer(fbeta_score, beta=0.5, zero_division=0)
+        elif key in {"f2", "f2.0"}:
+            metric = make_scorer(fbeta_score, beta=2.0, zero_division=0)
+        else:
+            metric = scoring
+    else:
+        metric = scoring
+    steps = []
+    if use_scaler:
+        steps.append(("scaler", StandardScaler()))
+    steps.append(("lda", LinearDiscriminantAnalysis()))
+    pipeline = Pipeline(steps)
+
+    search = GridSearchCV(
+        estimator=pipeline,
+        param_grid=param_grid,
+        scoring=metric,
+        cv=cv,
+        refit=False,
+        n_jobs=1,
+    )
+    search.fit(X, y)
+
+    pipeline.set_params(**search.best_params_)
+    pipeline.fit(X, y)
+
+    results_df = (
+        pd.DataFrame(search.cv_results_)
+        .sort_values("mean_test_score", ascending=False)
+        .reset_index(drop=True)
+    )
+
+    if verbose:
+        print("Meilleurs hyperparamètres :", search.best_params_)
+        print(f"Meilleur score ({scoring}) : {search.best_score_:.4f}")
+
+    return pipeline, search.best_params_, results_df
 # ============================================================
 # 5. Évaluation des modèles
 # ============================================================
