@@ -167,13 +167,12 @@ Les leviers dépendent du modèle et des options proposées par les bibliothèqu
 
 Une fois les scores de prédiction obtenus, le seuil détermine quels exemples sont classés positifs. Pour **Diabetes**, on choisit sur le jeu de validation le seuil qui maximise le **F2**, qui privilégie le rappel. Pour **Spambase**, on choisit le seuil qui maximise le **F0.5**, qui privilégie la précision, à partir de prédictions hors pli.
 
-Les animations suivantes utilisent les scores de la régression logistique avec toutes les variables d’origine. Le point indique la précision et le rappel au seuil affiché. La matrice montre les erreurs correspondantes. La dernière image affiche le seuil qui maximise la métrique retenue sur la grille testée.
-
-**Diabetes — validation dédiée.** Au seuil de 0,42, le F2 atteint 0,600. L’animation montre comment la baisse du seuil réduit les cas positifs manqués.
+#### Exemples: 
+**Diabetes** Au seuil de 0,42, le F2 atteint 0,600. On voit ci-dessous comment la baisse du seuil réduit les cas positifs manqués.
 
 ![Courbe précision-rappel et matrice de confusion par seuil sur la validation Diabetes](assets/diabetes_seuil_validation.gif)
 
-**Spambase — prédictions hors pli.** Au seuil de 0,54, le F0.5 atteint 0,921. L’animation montre comment la hausse du seuil réduit le nombre d’e-mails légitimes classés comme spam.
+**Spambase** Au seuil de 0,54, le F0.5 atteint 0,921. On voit ci-dessous n comment la hausse du seuil réduit le nombre d’e-mails légitimes classés comme spam.
 
 ![Courbe précision-rappel et matrice de confusion par seuil sur les prédictions hors pli Spambase](assets/spam_seuil_validation.gif)
 
