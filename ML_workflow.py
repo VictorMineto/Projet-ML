@@ -15,7 +15,9 @@ from sklearn.metrics import (
     f1_score,
     fbeta_score,
     balanced_accuracy_score,
-    average_precision_score
+    average_precision_score,
+    fbeta_score,
+    make_scorer
 )
 from sklearn.metrics import ConfusionMatrixDisplay
 
@@ -366,6 +368,7 @@ def optimize_threshold(y_true, probabilities,beta=1,start=0.05, stop=1, step=0.0
             best_f1 = score
             best_threshold = threshold
     return best_threshold
+
 def cross_validation_rn(
     X_tr,
     y_tr,
@@ -436,6 +439,8 @@ def cross_validation_rn(
         proba_rn_cv[val_idx] = fold_model.predict(X_arr[val_idx], verbose=0).ravel()
 
     return proba_rn_cv
+
+
 def logistic_regression(X_train, y_train, X_val=None, y_val=None,
                         cv=None, class_weight=None, verbose=True):
     """
@@ -670,6 +675,7 @@ def hyperfast_classifier(X_train, y_train, cat_features=None,
     model.fit(X_train, y_train)
 
     return model
+
 def create_model_rn(n, units_1, units_2, dropout_rate=0.2,learning_rate=1e-3):
     """Construit et compile un réseau de neurones  pour classification binaire.
 
@@ -718,6 +724,8 @@ def create_model_rn(n, units_1, units_2, dropout_rate=0.2,learning_rate=1e-3):
         ],
     )
     return model
+
+
 
 def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weight = None):
     """Entraîne un modèle avec arrêt anticipé et affiche la courbe de perte (loss).
@@ -773,6 +781,8 @@ def best_epochs ( X_train, y_train,n, units_1, units_2,dropout_rate , class_weig
     plt.grid(True)
     plt.show()
 
+
+
 def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None ,metric="f1"):
     """Recherche les meilleurs hyperparamètres par validation croisée stratifiée.
     Paramètres
@@ -788,7 +798,7 @@ def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None 
     Retourne
     -------
     None
-        Affiche le meilleur score F1 moyen en validation croisée, les meilleurs
+        Affiche le meilleur score precision moyen en validation croisée, les meilleurs
         hyperparamètres trouvés ainsi que le nombre d'époques exécutées et la
         meilleure époque lors du réentraînement.
     """
@@ -796,6 +806,8 @@ def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None 
         "f1": "f1",
         "f0.5": make_scorer(fbeta_score, beta=0.5),
         "f2": make_scorer(fbeta_score, beta=2.0),
+        "average_precision": "average_precision",
+
     }
     if metric not in scorers:
         raise ValueError(
@@ -829,9 +841,11 @@ def test_hyperparametres_rn(n,nb_epoch,X_np, y_np ,param_grid,class_weight=None 
     epochs_ran = len(hist["loss"])
     best_epoch = int(hist["val_loss"].index(min(hist["val_loss"]))) + 1
 
-    print(f"Meilleur score CV F({metric}) :", grid_result.best_score_)
+    print(f"Meilleur score CV ({metric}) : {grid_result.best_score_:.4f}")
     print("Meilleurs hyperparamètres :", grid_result.best_params_)
     print(f"Époques exécutées (refit) : {epochs_ran} | Meilleure époque (val_loss) : {best_epoch}")
+
+
 def hyp_lda_pipeline(
     X,
     y,
@@ -988,13 +1002,16 @@ def evaluate_binary_model(model, X, y, threshold=0.5,
 
 
 def evaluate_cross_validation(model, X, y, cv):
-    scoring = [
-        "accuracy",
-        "precision",
-        "recall",
-        "f1",
-        "roc_auc"
-    ]
+    scoring = {
+        "accuracy": "accuracy",
+        "precision": "precision",
+        "recall": "recall",
+        "f1": "f1",
+        "f0.5": make_scorer(fbeta_score, beta=0.5),
+        "f2": make_scorer(fbeta_score, beta=2),
+        "average_precision": "average_precision",
+        "roc_auc": "roc_auc"
+    }
 
     scores = cross_validate(
         model,
