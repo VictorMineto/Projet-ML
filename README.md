@@ -605,15 +605,22 @@ Un DummyClassifier prédisant systématiquement la classe majoritaire peut servi
 | Seuil | N/A | 0.42 | — | — | — | — | 0.40 |
 
 
+
+
 #### SPAM
 
-| Métrique | DummyClassifier | Logistic Regression | LDA | KNN | Random Forest | XGBoost | HyperFast |
-|---|---|---|---|---|---|---|---|
-| **Accuracy** | ≈ 0.610 | 0.9180 | 0.9203 | 0.9310 | **0.9560** | 0.9512 | 0.8966 |
-| Precision | 0.000 | 0.9105 | 0.9085 | 0.9425 | **0.9776** | 0.9712 | 0.9079 |
-| Recall | 0.000 | 0.8806 | 0.8896 | 0.8806 | **0.9104** | 0.9045 | 0.8239 |
-| **F0.5-score** | 0.000 | 0.9044 | 0.9047 | 0.9294 | **0.9634** | 0.9570 | 0.8897 |
-| Average Precision (PR-AUC) | — | 0.9502 | 0.9424 | 0.9820 | 0.9871 | **0.9889** | 0.9503 |
-| ROC-AUC | — | 0.9746 | 0.9615 | 0.9866 | 0.9918 | **0.9926** | 0.9631 |
-| False Positives | — | 29 | 30 | 18 | **7** | 9 | 28 |
-| Seuil | N/A | 0.54 | — | — | — | — | 0.97 |
+| Métrique | DummyClassifier | Logistic Regression | LDA | SVM | KNN | Random Forest | XGBoost | Neural Network | HyperFast* |
+|---|---|---|---|---|---|---|---|---|---|
+| Accuracy | ≈ 0.610 | 0.9180 | 0.9203 | 0.9346 | 0.9310 | **0.9560** | 0.9512 | 0.9263 | 0.8966 |
+| **Precision** | 0.000 | 0.9105 | 0.9085 | 0.9575 | 0.9425 | **0.9776** | 0.9712 | 0.9389 | 0.9079 |
+| Recall | 0.000 | 0.8806 | 0.8896 | 0.8746 | 0.8806 | **0.9104** | 0.9045 | 0.8716 | 0.8239 |
+| **F0.5-score** | 0.000 | 0.9044 | 0.9047 | 0.9397 | 0.9294 | **0.9634** | 0.9570 | 0.9246 | 0.8897 |
+| F1-score | 0.000 | 0.8953 | 0.8989 | 0.9142 | 0.9105 | **0.9428** | 0.9366 | 0.9040 | 0.8638 |
+| Average Precision (PR-AUC) | — | 0.9502 | 0.9424 | 0.9682 | 0.9820 | 0.9871 | **0.9889** | 0.9507 | 0.9503 |
+| ROC-AUC | — | 0.9746 | 0.9615 | 0.9798 | 0.9866 | 0.9918 | **0.9926** | 0.9781 | 0.9631 |
+| False Positives | — | 29 | 30 | 13 | 18 | **7** | 9 | 19 | 28 |
+| **Seuil optimal** | N/A | 0.55 | 0.37 | 0.3674 | 0.44 | 0.60 | 0.77 | 0.73 | 0.97 |
+
+*HyperFast est présenté à titre exploratoire, car Spambase figure parmi les datasets utilisés lors de son méta-entraînement. Ses performances ne sont donc pas directement comparables à celles des autres modèles.
+
+**Note :** Le seuil du SVM s'applique à la fonction de décision (`decision_function`), tandis que les autres seuils s'appliquent aux probabilités prédites.
