@@ -380,11 +380,11 @@ La recherche sélectionne les hyperparamètres par Average Precision, en validat
 | Configuration initiale | `n_neighbors=5`, `weights=uniform`, `metric=euclidean` | `n_neighbors=5`, `weights=uniform`, `metric=euclidean` |
 | Seuil exploratoire précédent | 0.50 |  |
 | Hyperparamètres finaux |  |  |
-| Seuil optimisé (F2 / F0.5) |  |  |
-| Balanced Accuracy / Accuracy sur test |  |  |
-| Precision sur test |  |  |
-| Recall sur test |  |  |
-| F2 / F0.5 sur test |  |  |
+| Seuil optimisé (F2 / F0.5) | 0.10 |  |
+| Balanced Accuracy / Accuracy sur test | 0.731 |  |
+| Precision sur test | 0.269 |  |
+| Recall sur test | 0.824 |  |
+| F2 / F0.5 sur test | 0.583 |  |
 
 Les recherches utilisent l’Average Precision, sur la validation dédiée pour Diabetes et en validation croisée pour SPAM.
 
@@ -476,10 +476,10 @@ Les recherches utilisent l’Average Precision, sur la validation dédiée pour 
 | Seuil exploratoire précédent | 0.50 |  |
 | Hyperparamètres finaux | `n_estimators=800`, `max_depth=2`, `learning_rate=0.07`, `scale_pos_weight=2`, `min_child_weight=2`, `reg_lambda=1`, `subsample=1`, `colsample_bytree=1` | `n_estimators=400`, `max_depth=6`, `learning_rate=0.03` |
 | Seuil optimisé (F2 / F0.5) | 0.2039 |  |
-| Balanced Accuracy / Accuracy sur test | 0.750 |  |
-| Precision sur test | 0.287 |  |
-| Recall sur test | 0.838 |  |
-| F2 / F0.5 sur test | 0.605 |  |
+| Balanced Accuracy / Accuracy sur test | 0.751 |  |
+| Precision sur test | 0.288 |  |
+| Recall sur test | 0.837 |  |
+| F2 / F0.5 sur test | 0.606 |  |
 
 Diabetes compare 200 configurations au meilleur F2 sur la validation et atteint 0,6064. SPAM sélectionne ses hyperparamètres par Average Precision sur une grille de 100 configurations. Son F0.5 hors pli est de 0,949.
 
@@ -514,10 +514,10 @@ Diabetes compare 200 configurations au meilleur F2 sur la validation et atteint 
 | Seuil exploratoire précédent |  |  |
 | Hyperparamètres finaux | 32 puis 16 neurones, `dropout_rate=0.1`, 11 époques, `batch_size=256` | 32 puis 16 neurones, `dropout_rate=0.1`, 50 époques, `batch_size=16` |
 | Seuil optimisé (F2 / F0.5) | 0.45 | 0.71 |
-| Balanced Accuracy / Accuracy sur test |  |  |
-| Precision sur test |  |  |
-| Recall sur test |  |  |
-| F2 / F0.5 sur test |  |  |
+| Balanced Accuracy / Accuracy sur test | 0.746 |  |
+| Precision sur test | 0.282 |  |
+| Recall sur test | 0.838 |  |
+| F2 / F0.5 sur test | 0.601 |  |
 
 Les hyperparamètres indiqués sont ceux des modèles utilisés pour régler les seuils. Le F2 de 0,603 est mesuré sur la validation Diabetes. Le F0.5 de 0,924 est mesuré sur les prédictions hors pli SPAM, avec un dropout de 0,1. La recherche d’hyperparamètres SPAM avait retenu 0,2.
 
@@ -596,16 +596,21 @@ Un DummyClassifier prédisant systématiquement la classe majoritaire peut servi
 
 #### Diabetes
 
-| Métrique | DummyClassifier | Logistic Regression | LDA | KNN | Random Forest | XGBoost | HyperFast |
-|---|---|---|---|---|---|---|---|
-| **Balanced Accuracy** | 0.500 | 0.745 | — | — | — | — | 0.725 |
-| **Precision** | 0.000 | 0.281 | — | — | — | — | 0.260 |
-| Recall | 0.000 | 0.835 | — | — | — | — | 0.836 |
-| **F2-score** | 0.000 | 0.600 | — | — | — | — | 0.579 |
-| Seuil | N/A | 0.42 | — | — | — | — | 0.40 |
+| Métrique | DummyClassifier | Logistic Regression | LDA | SVM | KNN | Random Forest | XGBoost | Neural Network | HyperFast |
+|---|---|---|---|---|---|---|---|---|---|
+| Balanced Accuracy | 0.500 | 0.745 | 0.727 | 0.746 | 0.731 | 0.741 | **0.751** | 0.746 | 0.725 |
+| Precision | 0.000 | 0.282 | 0.267 | **0.292** | 0.269 | 0.268 | 0.288 | 0.282 | 0.260 |
+| Recall | 0.000 | 0.835 | 0.817 | 0.811 | 0.824 | **0.866** | 0.837 | 0.838 | 0.836 |
+| **F2-score** | 0.000 | 0.600 | 0.578 | 0.598 | 0.583 | 0.599 | **0.606** | 0.601 | 0.579 |
+| Average Precision (PR-AUC) | — | 0.393 | 0.355 | 0.395 | 0.367 | 0.415 | **0.422** | 0.416 | 0.363 |
+| ROC-AUC | — | 0.820 | 0.796 | 0.819 | 0.800 | 0.822 | **0.827** | 0.825 | 0.800 |
+| Faux positifs | 0 | 15 039 | 15 872 | 13 889 | 15 841 | 16 760 | 14 614 | 15 077 | 16 856 |
+| Faux négatifs | — | 1 165 | 1 296 | 1 336 | 1 244 | **945** | 1 151 | 1 145 | 1 160 |
+| Seuil | N/A | 0.42 | 0.11 | −0.3252 | 0.10 | 0.11 | 0.2039 | 0.45 | 0.40 |
 
+**Modèle retenu.** XGBoost au seuil de 0,2039 obtient le meilleur F2 sur le test (0,606), avec 83,7 % de rappel, 28,8 % de précision et une PR-AUC de 0,422. La Random Forest atteint un rappel de 86,6 % et un F2 de 0,599, avec 2 146 faux positifs de plus.
 
-
+Le seuil du SVM s’applique à la marge de décision. Les résultats KNN, réseau de neurones et HyperFast proviennent des sorties de test enregistrées dans le notebook.
 
 #### SPAM
 
@@ -622,3 +627,12 @@ Un DummyClassifier prédisant systématiquement la classe majoritaire peut servi
 | Seuil optimal | 0.60 | 0.77 | 0.3674 | 0.44 | 0.73 | 0.37 | 0.55 | 0.97 | N/A |
 
 *HyperFast est présenté à titre exploratoire, car Spambase figure parmi les datasets utilisés lors de son méta-entraînement. Ses performances ne sont donc pas directement comparables à celles des autres modèles.*
+
+## 7. Conclusion
+
+Diabetes et Spambase permettent d’évaluer la même démarche de classification binaire sur deux problèmes différents. Diabetes est un grand jeu de données d’enquête avec environ 14 % de cas positifs. Spambase est plus petit et compte environ 39 % de spams avant nettoyage. Le déséquilibre est donc plus marqué dans Diabetes, et les conséquences d’une erreur diffèrent entre les deux tâches.
+
+- **Diabetes — XGBoost au seuil de 0,2039.** Dans une logique de dépistage, manquer un cas positif est l’erreur que l’on cherche surtout à éviter. Le F2 donne davantage de poids au rappel. XGBoost obtient le meilleur F2 sur le test (0,606) et détecte 83,7 % des cas positifs, avec une précision de 28,8 %. La Random Forest détecte 206 cas positifs de plus, au prix de 2 146 fausses alertes supplémentaires. Cette différence montre le compromis entre les cas détectés et le nombre d’alertes à vérifier.
+- **Spambase — Random Forest au seuil de 0,60.** Un e-mail légitime envoyé dans les spams risque de passer inaperçu. Le F0.5 donne donc davantage de poids à la précision. La Random Forest obtient le meilleur F0.5 sur le test (0,9634), avec 97,76 % de précision, 91,04 % de rappel et 7 e-mails légitimes classés comme spams. XGBoost classe légèrement mieux les e-mails selon l’Average Precision (0,9889 contre 0,9871), tandis que la Random Forest commet moins de faux positifs au seuil retenu (7 contre 9).
+
+Dans les deux cas, le seuil transforme les scores du modèle en décisions et permet d’ajuster le compromis entre précision et rappel. Les scores F2 et F0.5 reflètent les priorités propres à chaque tâche, ce qui explique pourquoi le modèle retenu diffère d’un jeu de données à l’autre.
