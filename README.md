@@ -310,14 +310,14 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Configuration initiale |  |  |
-| Seuil exploratoire précédent |  |  |
+| Configuration initiale | `LogisticRegression(solver="saga", class_weight="balanced", max_iter=1000)` avant recherche | `LogisticRegression(solver="liblinear", class_weight=None, max_iter=1000)` avant recherche |
+| Seuil exploratoire précédent | Non évalué séparément | Non évalué séparément |
 | Hyperparamètres finaux | `solver=saga`, `class_weight="balanced"` | `solver=liblinear`, `class_weight=None` |
 | Seuil optimisé (F2 / F0.5) | 0.42 | 0.54 |
-| Balanced Accuracy / Accuracy sur test | 0.745 | 0.919 |
-| Precision sur test | 0.282 | 0.908 |
-| Recall sur test | 0.835 | 0.887 |
-| F2 / F0.5 sur test | 0.600 | 0.904 |
+| Balanced Accuracy / Accuracy sur test | 0.745 | 0.9180 |
+| Precision sur test | 0.282 | 0.9105 |
+| Recall sur test | 0.835 | 0.8806 |
+| F2 / F0.5 sur test | 0.600 | 0.9044 |
 
 ### 2. Linear Discriminant Analysis (LDA)
 
@@ -358,7 +358,7 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 | | Diabetes | SPAM |
 |---|---|---|
 | Configuration initiale | LDA avec paramètres par défaut | `StandardScaler` et LDA avec paramètres par défaut |
-| Seuil exploratoire précédent |  |  |
+| Seuil exploratoire précédent | 0.50 (règle de décision de la grille) | 0.50 (règle de décision par défaut) |
 | Hyperparamètres finaux | `solver=lsqr`, `shrinkage=0.9`, `priors=[0.70, 0.30]` | `solver=lsqr`, `shrinkage=0.05`, `priors=None` |
 | Seuil optimisé (F2 / F0.5) | 0.11 | 0.37 |
 | Balanced Accuracy / Accuracy sur test | 0.727 | 0.9203 |
@@ -398,10 +398,10 @@ Pour Diabetes, la grille utilise la validation dédiée, puis le LDA est ajusté
 | Seuil exploratoire précédent | 0 (marge par défaut) | 0 (marge par défaut) |
 | Hyperparamètres finaux | `C=0.0001`, `class_weight={0: 1, 1: 3}` | `kernel=rbf`, `C=10`, `gamma=0.01` |
 | Seuil optimisé (F2 / F0.5) | −0.3252 | 0.3674 |
-| Balanced Accuracy / Accuracy sur test | 0.746 |  |
-| Precision sur test | 0.292 |  |
-| Recall sur test | 0.811 |  |
-| F2 / F0.5 sur test | 0.598 |  |
+| Balanced Accuracy / Accuracy sur test | 0.746 | 0.9346 |
+| Precision sur test | 0.292 | 0.9575 |
+| Recall sur test | 0.811 | 0.8746 |
+| F2 / F0.5 sur test | 0.598 | 0.9397 |
 
 La recherche sélectionne les hyperparamètres par Average Precision, en validation croisée à trois plis pour Diabetes et à cinq plis pour SPAM. Les seuils du SVM s’appliquent à la marge de décision. Le F0.5 enregistré de 0,930 pour SPAM provient des prédictions hors pli.
 
@@ -444,13 +444,13 @@ La recherche sélectionne les hyperparamètres par Average Precision, en validat
 | | Diabetes | SPAM |
 |---|---|---|
 | Configuration initiale | `n_neighbors=5`, `weights=uniform`, `metric=euclidean` | `n_neighbors=5`, `weights=uniform`, `metric=euclidean` |
-| Seuil exploratoire précédent | 0.50 |  |
-| Hyperparamètres finaux |  |  |
-| Seuil optimisé (F2 / F0.5) | 0.10 |  |
-| Balanced Accuracy / Accuracy sur test | 0.731 |  |
-| Precision sur test | 0.269 |  |
-| Recall sur test | 0.824 |  |
-| F2 / F0.5 sur test | 0.583 |  |
+| Seuil exploratoire précédent | 0.50 | 0.50 (vote majoritaire) |
+| Hyperparamètres finaux | `n_neighbors=31`, `weights="uniform"`, `metric="manhattan"` | `n_neighbors=21`, `weights="distance"`, `metric="manhattan"` |
+| Seuil optimisé (F2 / F0.5) | 0.10 | 0.44 |
+| Balanced Accuracy / Accuracy sur test | 0.731 | 0.9310 |
+| Precision sur test | 0.269 | 0.9425 |
+| Recall sur test | 0.824 | 0.8806 |
+| F2 / F0.5 sur test | 0.583 | 0.9294 |
 
 Les recherches utilisent l’Average Precision, sur la validation dédiée pour Diabetes et en validation croisée pour SPAM.
 
@@ -493,13 +493,13 @@ Les recherches utilisent l’Average Precision, sur la validation dédiée pour 
 | | Diabetes | SPAM |
 |---|---|---|
 | Configuration initiale | `n_estimators=100`, `max_depth=None` | `n_estimators=100`, `max_depth=None` |
-| Seuil exploratoire précédent | 0.50 |  |
-| Hyperparamètres finaux | `n_estimators=100`, `max_depth=10`, `min_samples_leaf=1`, `class_weight=None` |  |
-| Seuil optimisé (F2 / F0.5) | 0.11 |  |
-| Balanced Accuracy / Accuracy sur test | 0.741 |  |
-| Precision sur test | 0.268 |  |
-| Recall sur test | 0.866 |  |
-| F2 / F0.5 sur test | 0.599 |  |
+| Seuil exploratoire précédent | 0.50 | 0.50 (règle de décision par défaut) |
+| Hyperparamètres finaux | `n_estimators=100`, `max_depth=10`, `min_samples_leaf=1`, `class_weight=None` | `n_estimators=200`, `max_depth=None`, `min_samples_leaf=1`, `max_features="log2"` |
+| Seuil optimisé (F2 / F0.5) | 0.11 | 0.60 |
+| Balanced Accuracy / Accuracy sur test | 0.741 | 0.9560 |
+| Precision sur test | 0.268 | 0.9776 |
+| Recall sur test | 0.866 | 0.9104 |
+| F2 / F0.5 sur test | 0.599 | 0.9634 |
 
 
 ### 6. XGBoost
@@ -539,13 +539,13 @@ Les recherches utilisent l’Average Precision, sur la validation dédiée pour 
 | | Diabetes | SPAM |
 |---|---|---|
 | Configuration initiale | `n_estimators=100`, `max_depth=3`, `learning_rate=0.1` | `n_estimators=100`, `max_depth=3`, `learning_rate=0.1` |
-| Seuil exploratoire précédent | 0.50 |  |
+| Seuil exploratoire précédent | 0.50 | 0.50 (règle de décision par défaut) |
 | Hyperparamètres finaux | `n_estimators=800`, `max_depth=2`, `learning_rate=0.07`, `scale_pos_weight=2`, `min_child_weight=2`, `reg_lambda=1`, `subsample=1`, `colsample_bytree=1` | `n_estimators=400`, `max_depth=6`, `learning_rate=0.03` |
-| Seuil optimisé (F2 / F0.5) | 0.2039 |  |
-| Balanced Accuracy / Accuracy sur test | 0.751 |  |
-| Precision sur test | 0.288 |  |
-| Recall sur test | 0.837 |  |
-| F2 / F0.5 sur test | 0.606 |  |
+| Seuil optimisé (F2 / F0.5) | 0.2039 | 0.77 |
+| Balanced Accuracy / Accuracy sur test | 0.751 | 0.9512 |
+| Precision sur test | 0.288 | 0.9712 |
+| Recall sur test | 0.837 | 0.9045 |
+| F2 / F0.5 sur test | 0.606 | 0.9570 |
 
 Diabetes compare 200 configurations au meilleur F2 sur la validation et atteint 0,6064. SPAM sélectionne ses hyperparamètres par Average Precision sur une grille de 100 configurations. Son F0.5 hors pli est de 0,949.
 
@@ -577,15 +577,15 @@ Diabetes compare 200 configurations au meilleur F2 sur la validation et atteint 
 | | Diabetes | SPAM |
 |---|---|---|
 | Configuration initiale | 64 puis 32 neurones, `dropout_rate=0.2` | 64 puis 32 neurones, `dropout_rate=0.2` |
-| Seuil exploratoire précédent |  |  |
+| Seuil exploratoire précédent | 0.50 (métriques du premier entraînement) | 0.50 (métriques du premier entraînement) |
 | Hyperparamètres finaux | 32 puis 16 neurones, `dropout_rate=0.1`, 11 époques, `batch_size=256` | 32 puis 16 neurones, `dropout_rate=0.1`, 50 époques, `batch_size=16` |
-| Seuil optimisé (F2 / F0.5) | 0.45 | 0.71 |
-| Balanced Accuracy / Accuracy sur test | 0.746 |  |
-| Precision sur test | 0.282 |  |
-| Recall sur test | 0.838 |  |
-| F2 / F0.5 sur test | 0.601 |  |
+| Seuil optimisé (F2 / F0.5) | 0.45 | 0.73 |
+| Balanced Accuracy / Accuracy sur test | 0.746 | 0.9263 |
+| Precision sur test | 0.282 | 0.9389 |
+| Recall sur test | 0.838 | 0.8716 |
+| F2 / F0.5 sur test | 0.601 | 0.9246 |
 
-Les hyperparamètres indiqués sont ceux des modèles utilisés pour régler les seuils. Le F2 de 0,603 est mesuré sur la validation Diabetes. Le F0.5 de 0,924 est mesuré sur les prédictions hors pli SPAM, avec un dropout de 0,1. La recherche d’hyperparamètres SPAM avait retenu 0,2.
+Pour SPAM, le seuil de 0.73 est calculé sur les prédictions hors pli d’un réseau avec un dropout de 0.2, puis appliqué au modèle final entraîné avec un dropout de 0.1. Le F0.5 hors pli enregistré est de 0.914.
 
 ### 8. HyperFast — Transfer Learning
 
@@ -637,7 +637,7 @@ L'augmentation de `n_ensemble` et de `batch_size` permet d'exploiter davantage d
 
 | | Diabetes | SPAM |
 |---|---|---|
-| Configuration initiale | n_ensemble=1, batch_size=1024, nn_bias=True, stratify_sampling=True | Même configuration |
+| Configuration initiale | n_ensemble=1, batch_size=1024, nn_bias=True, stratify_sampling=True | `n_ensemble=1`, `batch_size=1024`, `nn_bias=True`, `stratify_sampling=True` |
 | Seuil exploratoire précédent | 0.05 | 0.98 |
 | Hyperparamètres finaux |  n_ensemble=1, batch_size=1024, nn_bias=False, stratify_sampling=True | n_ensemble=1, batch_size=2048, nn_bias=True, stratify_sampling=True |
 | Seuil optimisé (F2 / F0.5) | 0.4 | 0.97 |
