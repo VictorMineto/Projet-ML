@@ -25,7 +25,6 @@ projet-tml/
 ├── ML_workflow.py
 ├── README.md
 ├── diabetes.ipynb
-├── diabetes_cleaning.ipynb
 ├── requirements.txt
 └── spambase.ipynb
 ```
