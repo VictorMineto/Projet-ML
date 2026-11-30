@@ -200,6 +200,9 @@ Nous avons donc conservé **les 21 variables originales pour le modèle XGBoost 
 
 **Différence principale :** les doublons sont plus plausibles naturellement dans Diabetes (variables binaires et discrétisées), tandis que dans SPAM, les nombreuses fréquences numériques rendent les profils identiques plus remarquables.
 
+### Feature Engineering et Feature Importance
+Nous avons choisi de conserver l'ensemble des 57 variables du dataset SPAM en raison de sa dimension modérée et de leur pertinence potentielle pour la classification. La sélection de variables n'ayant pas apporté d'amélioration significative des performances sur le dataset Diabetes, et nos premiers tests sur SPAM ayant confirmé ce même constat, nous avons préféré conserver toutes les variables afin d'éviter une éventuelle perte d'information.
+
 ## 5. Gestion du déséquilibre des classes
 
 La classe positive représente environ **13,9 %** des observations dans Diabetes et **39,4 %** des e-mails du fichier brut Spambase. La fréquence des classes et le coût des erreurs guident deux choix différents. Pour Diabetes, on cherche à éviter de manquer des cas positifs, donc à limiter les **faux négatifs**. Pour Spambase, on cherche à éviter de bloquer des e-mails légitimes, donc à limiter les **faux positifs**.
