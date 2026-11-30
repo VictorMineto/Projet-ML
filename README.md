@@ -48,7 +48,7 @@ Les fonctions communes développées ou discutées dans `ML_workflow.py` incluen
 python -m pip install -r requirements.txt
 ```
 
-Les principales bibliothèques utilisées sont `numpy`, `pandas`, `scikit-learn`, `matplotlib`, `seaborn`, ainsi que `imbalanced-learn` pour les expérimentations de rééchantillonnage. HyperFast utilise également `torch`, `hyperfast` et `requests`.
+Les principales bibliothèques utilisées sont `numpy`, `pandas`, `scikit-learn`, `matplotlib` et `seaborn`. Les modèles utilisent aussi `xgboost`, `tensorflow` et `scikeras`. L’analyse des variables de Diabetes utilise `shap`. HyperFast utilise `torch`, `hyperfast` et `requests`.
 
 ## 4. Découpage des données et prévention du data leakage
 
@@ -293,14 +293,14 @@ Le solveur `saga` est privilégié pour Diabetes en raison de la taille importan
 |---|---|---|
 | Configuration initiale | LDA avec paramètres par défaut | `StandardScaler` et LDA avec paramètres par défaut |
 | Seuil exploratoire précédent |  |  |
-| Hyperparamètres finaux | `solver=lsqr`, `shrinkage=0.7`, `priors=[0.70, 0.30]` | `solver=lsqr`, `shrinkage=0.7`, `priors=None` |
-| Seuil optimisé (F2 / F0.5) |  |  |
-| Balanced Accuracy / Accuracy sur test |  |  |
-| Precision sur test |  |  |
-| Recall sur test |  |  |
-| F2 / F0.5 sur test |  |  |
+| Hyperparamètres finaux | `solver=lsqr`, `shrinkage=0.9`, `priors=[0.70, 0.30]` | `solver=lsqr`, `shrinkage=0.05`, `priors=None` |
+| Seuil optimisé (F2 / F0.5) | 0.11 | 0.37 |
+| Balanced Accuracy / Accuracy sur test | 0.727 | 0.9203 |
+| Precision sur test | 0.267 | 0.9085 |
+| Recall sur test | 0.817 | 0.8896 |
+| F2 / F0.5 sur test | 0.578 | 0.9047 |
 
-Le seuil Diabetes de 0,20 a été obtenu après un réentraînement qui incluait la validation, et la cellule test fixe 0,30. Le seuil et les résultats sont donc à recalculer. Pour SPAM, le F0.5 enregistré de 0,897 provient des prédictions hors pli.
+Pour Diabetes, la grille utilise la validation dédiée, puis le LDA est ajusté sur le train seul. Le seuil est choisi sur la validation avant d’être appliqué au test. Pour SPAM, les hyperparamètres sont choisis par Average Precision en validation croisée, puis le seuil est choisi au F0.5 sur les prédictions hors pli.
 
 ### 3. Support Vector Machine (SVM)
 
