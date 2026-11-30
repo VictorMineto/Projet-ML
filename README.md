@@ -118,6 +118,70 @@ Les graphiques décrivent le fichier brut, avant nettoyage et découpage. [Noteb
 
 **Décision : conserver les doublons**, car ils peuvent correspondre à des individus distincts.
 
+
+### Feature Engineering et Feature Importance — Diabetes
+
+**Objectif**
+
+Nous avons étudié l'intérêt de créer de nouvelles variables à partir des 21 caractéristiques initiales du dataset Diabetes. L'objectif était de mieux représenter les relations non linéaires, les interactions entre facteurs de risque et le cumul de certaines caractéristiques de santé.
+
+Au total, **25 variables supplémentaires** ont été construites, portant le nombre de features de **21 à 46**.
+
+**Variables créées**
+
+| Catégorie | Variables ajoutées | Objectif |
+|---|---|---|
+| Transformations de l'IMC | `BMI_squared`, `Overweight`, `Obesity`, `SevereObesity` | Modéliser des effets non linéaires et des seuils d'IMC. |
+| Interactions avec l'IMC | `BMI_x_Age`, `BMI_x_HighBP`, `BMI_x_HighChol`, `BMI_x_Inactivity`, `BMI_x_DiffWalk` | Étudier les interactions entre IMC, âge, facteurs cardiovasculaires et mobilité. |
+| Risques cardiovasculaires | `HighBP_HighChol`, `CardiometabolicRisk`, `HighBP_x_Age`, `HighChol_x_Age`, `HeartDisease_x_Age`, `HighBP_x_HeartDisease`, `Stroke_x_HighBP` | Représenter le cumul et les interactions des facteurs cardiovasculaires. |
+| État de santé général | `PoorHealthDaysTotal`, `PoorHealthDaysMax`, `GenHlth_x_PhysHlth`, `GenHlth_x_MentHlth`, `Age_x_GenHlth`, `Age_x_DiffWalk`, `HealthBurdenCount` | Combiner les indicateurs de santé générale, physique et de mobilité. |
+| Mode de vie | `LifestyleRiskCount`, `Smoker_x_Inactivity` | Représenter le cumul de certains facteurs liés au mode de vie. |
+
+Ces variables sont calculées à partir des caractéristiques existantes, sans utiliser les étiquettes de classification.
+
+**Analyse de l'importance des variables**
+
+Afin d'étudier l'apport des nouvelles features, nous avons utilisé trois méthodes complémentaires :
+
+1. **SHAP (SHapley Additive exPlanations)** : calcul des contributions des variables aux prédictions d'un modèle XGBoost entraîné sur les 46 features.
+2. **Regroupement des variables corrélées** : clustering hiérarchique fondé sur les corrélations absolues de Spearman, avec un seuil de distance de 0,15. Les 46 variables ont été réparties en **30 groupes**.
+3. **Grouped Permutation Importance** : permutation simultanée des variables d'un même groupe, en appliquant le même mélange de lignes. L'importance est mesurée par la diminution d'Average Precision.
+
+Les groupes présentant les plus fortes baisses d'Average Precision sont notamment :
+
+| Groupe de variables | Baisse d'Average Precision |
+|---|---:|
+| `BMI`, `BMI_squared` | 0.0636 |
+| `CardiometabolicRisk`, `HealthBurdenCount` | 0.0618 |
+| `Age_x_GenHlth` | 0.0271 |
+| `GenHlth` | 0.0258 |
+| `Age`, `BMI_x_Age` | 0.0187 |
+
+Ces résultats mettent notamment en évidence l'importance de l'IMC, de l'âge et de plusieurs indicateurs liés à l'état de santé.
+
+**Feature Selection et étude d'ablation**
+
+À partir du classement par permutation groupée, nous avons retenu les **15 groupes les plus importants** présentant une baisse d'Average Precision positive, soit **25 variables sélectionnées**.
+
+Pour mesurer l'intérêt de cette sélection, nous avons réentraîné XGBoost avec les mêmes hyperparamètres selon trois configurations :
+
+| Configuration | Nombre de features | Average Precision | Meilleur F2 |
+|---|---:|---:|---:|
+| Variables originales | 21 | **0.4345** | **0.6064** |
+| Feature Engineering | 46 | **0.4345** | 0.6059 |
+| Feature Selection | 25 | 0.4315 | 0.6037 |
+
+*Résultats obtenus sur le jeu de validation Diabetes. Le meilleur F2 est calculé en recherchant le seuil optimal sur ce même jeu.*
+
+**Conclusion**
+
+L'ajout de 25 variables n'a pas amélioré les performances de nos modèles sur le jeu de validation.
+
+Ces résultats suggèrent que nos modèles exploitent déjà efficacement les informations présentes dans les 21 variables originales, notamment grâce à sa capacité à modéliser des interactions et des relations non linéaires.
+
+Nous avons donc conservé **les 21 variables originales pour le modèle XGBoost final**. L'analyse SHAP et la permutation groupée restent utiles pour interpréter les prédictions et étudier la redondance entre les caractéristiques.
+
+
 #### SPAM
 
 | Analyse | Résultat |
